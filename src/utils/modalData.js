@@ -35,7 +35,7 @@ export const getModalWidth = (modal) => {
     case MODAL.CODE:
       return 740;
     case MODAL.IMPORT_DB:
-      return 1280;
+      return "min(1280px, calc(100vw - 32px))";
     default:
       return 600;
   }

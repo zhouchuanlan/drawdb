@@ -67,6 +67,13 @@ fk AS (
   FROM information_schema.KEY_COLUMN_USAGE k
   WHERE k.TABLE_SCHEMA = DATABASE() AND k.REFERENCED_TABLE_SCHEMA = DATABASE()
   GROUP BY k.CONSTRAINT_NAME, k.TABLE_NAME, k.REFERENCED_TABLE_NAME
+),
+fk_rules AS (
+  SELECT fk.*, rc.DELETE_RULE, rc.UPDATE_RULE
+  FROM fk
+  LEFT JOIN information_schema.REFERENTIAL_CONSTRAINTS rc
+    ON rc.CONSTRAINT_SCHEMA = DATABASE() AND rc.CONSTRAINT_NAME = fk.CONSTRAINT_NAME
+    AND rc.TABLE_NAME = fk.TABLE_NAME
 )
 SELECT JSON_OBJECT(
   'tables', JSON_EXTRACT((SELECT CONCAT('[', COALESCE(GROUP_CONCAT(JSON_OBJECT(
@@ -87,15 +94,12 @@ SELECT JSON_OBJECT(
       'endFieldNames', JSON_EXTRACT(fk.end_cols, '$'),
       'cardinality', IF(EXISTS (SELECT 1 FROM idx WHERE idx.TABLE_NAME = fk.TABLE_NAME
         AND idx.is_unique AND idx.col_set = fk.col_set), 'one_to_one', 'many_to_one'),
-      'deleteConstraint', CASE rc.DELETE_RULE WHEN 'CASCADE' THEN 'Cascade' WHEN 'SET NULL' THEN 'Set null'
+      'deleteConstraint', CASE fk.DELETE_RULE WHEN 'CASCADE' THEN 'Cascade' WHEN 'SET NULL' THEN 'Set null'
         WHEN 'SET DEFAULT' THEN 'Set default' WHEN 'RESTRICT' THEN 'Restrict' ELSE 'No action' END,
-      'updateConstraint', CASE rc.UPDATE_RULE WHEN 'CASCADE' THEN 'Cascade' WHEN 'SET NULL' THEN 'Set null'
+      'updateConstraint', CASE fk.UPDATE_RULE WHEN 'CASCADE' THEN 'Cascade' WHEN 'SET NULL' THEN 'Set null'
         WHEN 'SET DEFAULT' THEN 'Set default' WHEN 'RESTRICT' THEN 'Restrict' ELSE 'No action' END
     ) ORDER BY fk.CONSTRAINT_NAME), ''), ']')
-    FROM fk
-    JOIN information_schema.REFERENTIAL_CONSTRAINTS rc
-      ON rc.CONSTRAINT_SCHEMA = DATABASE() AND rc.CONSTRAINT_NAME = fk.CONSTRAINT_NAME
-      AND rc.TABLE_NAME = fk.TABLE_NAME), '$'),
+    FROM fk_rules fk), '$'),
   'enums', JSON_ARRAY(),
   'skipped', JSON_OBJECT(
     'views', (SELECT COUNT(*) FROM information_schema.TABLES
@@ -103,7 +107,8 @@ SELECT JSON_OBJECT(
     'indexes', (SELECT COUNT(*) FROM idx WHERE exprs > 0),
     'checks', (SELECT COUNT(*) FROM information_schema.CHECK_CONSTRAINTS cc
       WHERE cc.CONSTRAINT_SCHEMA = DATABASE() AND NOT EXISTS (SELECT 1 FROM jsoncol j
-        WHERE j.TABLE_NAME = cc.TABLE_NAME AND j.COLUMN_NAME = cc.CONSTRAINT_NAME))
+        WHERE j.TABLE_NAME = cc.TABLE_NAME AND j.COLUMN_NAME = cc.CONSTRAINT_NAME)),
+    'referential_actions', (SELECT COUNT(*) FROM fk_rules WHERE DELETE_RULE IS NULL OR UPDATE_RULE IS NULL)
   )
 ) AS drawdb_schema;`;
 

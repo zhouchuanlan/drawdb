@@ -52,7 +52,7 @@ function reviver(key, value) {
   return value;
 }
 
-export function fromSchemaQuery(raw, database) {
+export function parseSchemaQuery(raw) {
   const src = raw.replace(/[\r\n]/g, "");
   const start = src.indexOf("{");
   if (start === -1) throw new Error("invalid");
@@ -90,6 +90,11 @@ export function fromSchemaQuery(raw, database) {
     throw new Error("invalid");
   }
 
+  return parsed;
+}
+
+export function fromSchemaQuery(raw, database) {
+  const parsed = parseSchemaQuery(raw);
   return {
     ...reconcileDbml({ enums: [], ...parsed }, null, database),
     types: [],

@@ -10,7 +10,7 @@ import { Fragment, useState } from "react";
 import { IconCopy, IconDownload, IconTickCircle } from "@douyinfe/semi-icons";
 import { saveAs } from "file-saver";
 import { useTranslation } from "react-i18next";
-import { STATUS } from "../../../data/constants";
+import { DB, STATUS } from "../../../data/constants";
 import { databases } from "../../../data/databases";
 import {
   useAreas,
@@ -21,6 +21,10 @@ import {
 } from "../../../hooks";
 import { schemaQueries } from "../../../utils/importFrom/schemaQuery";
 import CodeEditor from "../../CodeEditor";
+import DatabaseConnection from "./DatabaseConnection";
+
+const directDatabases = new Set([DB.POSTGRES, DB.MYSQL, DB.MARIADB]);
+const localHosts = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
 export default function ImportDatabase({
   importData,
@@ -38,6 +42,11 @@ export default function ImportDatabase({
   const { views } = useViews();
   const { settings } = useSettings();
   const [cliCopied, setCliCopied] = useState(false);
+  const [method, setMethod] = useState("direct");
+  const canConnect =
+    import.meta.env.DEV &&
+    localHosts.has(window.location.hostname) &&
+    directDatabases.has(sourceDb);
   const isEmpty =
     !tables.length && !notes.length && !areas.length && !views.length;
 
@@ -46,7 +55,7 @@ export default function ImportDatabase({
     setError({ type: STATUS.NONE, message: "" });
   };
 
-  return (
+  const manualImport = (
     <div className="space-y-1">
       <div className="text-sm">
         {t("schema_query_instructions", { database: databases[sourceDb].name })}
@@ -55,7 +64,7 @@ export default function ImportDatabase({
           {note && ` ${t(note)}`}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid gap-4 lg:grid-cols-2">
         <Tabs>
           <TabPane tab={t("query")} itemKey="query">
             <CodeEditor
@@ -166,6 +175,29 @@ export default function ImportDatabase({
           </TabPane>
         </Tabs>
       </div>
+    </div>
+  );
+
+  return (
+    <div className="space-y-3">
+      {canConnect && (
+        <Tabs
+          activeKey={method}
+          onChange={(key) => {
+            setSchema("");
+            setMethod(key);
+          }}
+          keepDOM={false}
+        >
+          <TabPane tab={t("database_connect_direct")} itemKey="direct">
+            <DatabaseConnection sourceDb={sourceDb} setSchema={setSchema} />
+          </TabPane>
+          <TabPane tab={t("database_connect_manual")} itemKey="manual">
+            {manualImport}
+          </TabPane>
+        </Tabs>
+      )}
+      {!canConnect && manualImport}
       {!isEmpty && (
         <Checkbox
           aria-label={t("overwrite_checkbox")}

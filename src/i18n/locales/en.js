@@ -237,8 +237,7 @@ const en = {
       "Pick a ready-made schema, like a blog or an online store.",
     start_blank: "Blank canvas",
     start_blank_description: "Design a new schema from scratch.",
-    start_database_description:
-      "Run a read-only query against your database and paste the result.",
+    start_database_description: "Read table structure from an existing database.",
     start_sql_description: "Paste or upload CREATE TABLE statements.",
     start_dbml_description: "Upload a .dbml file, e.g. from dbdiagram.io.",
     start_json_description: "Open a diagram exported from drawDB.",
@@ -324,6 +323,28 @@ const en = {
     insert_sql: "Insert SQL",
     upload_file: "Upload file",
     import_from_database: "Import from database",
+    database_connect_direct: "Direct connection",
+    database_connect_manual: "Run SQL manually",
+    database_connect_hint:
+      "Read table structure from {{database}} using a one-time connection from this machine. Connection details are not saved.",
+    database_host: "Host",
+    database_port: "Port",
+    database_user: "Username",
+    database_password: "Password",
+    database_tls: "Use TLS and verify the server certificate",
+    database_read_schema: "Read table structure",
+    database_schema_preview: "Table structure",
+    database_column_attributes: "Attributes",
+    database_empty_schema: "No tables were found in this database.",
+    database_connection_invalid: "Check the host, port, database and username.",
+    database_connection_local_only:
+      "Open the editor on localhost to use a direct database connection.",
+    database_connection_auth_failed:
+      "The database rejected access. Check the username, password and permissions.",
+    database_connection_unreachable:
+      "The database could not be reached. Check the host, port and network.",
+    database_connection_failed:
+      "Could not read the table structure. Check the database name, version, permissions and TLS settings.",
     schema_query_instructions:
       "Run this read-only query against your {{database}} database in any SQL client, then paste the single value it returns on the right. Your credentials never leave your machine.",
     requires_version: "Requires {{version}} or later.",
@@ -349,6 +370,8 @@ const en = {
     import_db_indexes_other: "{{count}} expression or partial indexes",
     import_db_checks_one: "{{count}} CHECK constraint",
     import_db_checks_other: "{{count}} CHECK constraints",
+    import_db_referential_actions_one: "actions for {{count}} foreign key",
+    import_db_referential_actions_other: "actions for {{count}} foreign keys",
     show_comments: "Show comments",
     sql_header: "SQL header",
     sql_header_description:
