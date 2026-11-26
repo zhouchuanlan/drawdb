@@ -9,6 +9,7 @@ const defaultLayout = {
   sidebar: true,
   issues: true,
   toolbar: true,
+  panTool: false,
   dbmlEditor: false,
   readOnly: false,
 };

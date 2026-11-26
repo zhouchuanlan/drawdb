@@ -2217,6 +2217,19 @@ export default function ControlPanel({
         <div className="flex justify-start items-center">
           <LayoutDropdown />
           <Divider layout="vertical" margin="8px" />
+          <Tooltip content={t("pan_canvas_hint")} position="bottom">
+            <button
+              type="button"
+              aria-label={t("pan_canvas")}
+              aria-pressed={layout.panTool}
+              className="py-1 px-2 hover-2 rounded-sm text-lg aria-pressed:bg-[var(--semi-color-fill-1)] aria-pressed:text-[var(--semi-color-primary)]"
+              onClick={() =>
+                setLayout((prev) => ({ ...prev, panTool: !prev.panTool }))
+              }
+            >
+              <i className="fa-solid fa-hand" aria-hidden="true" />
+            </button>
+          </Tooltip>
           <Tooltip content={t("zoom_out")} position="bottom">
             <button
               className="py-1 px-2 hover-2 rounded-sm text-lg"

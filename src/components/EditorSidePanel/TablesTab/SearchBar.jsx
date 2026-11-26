@@ -5,26 +5,26 @@ import { IconSearch } from "@douyinfe/semi-icons";
 import { ObjectType } from "../../../data/constants";
 import { useTranslation } from "react-i18next";
 
-export default function SearchBar({ tables }) {
+export default function SearchBar({ tables, locateTable }) {
   const { setSelectedElement } = useSelect();
   const { t } = useTranslation();
 
   const treeData = useMemo(() => {
-    return tables.map(({ id, name: parentName, fields }, i) => {
+    return tables.map(({ id, name: parentName, fields }) => {
+      const key = `table-${id}`;
       const children = fields?.map(({ name }, j) => ({
         tableId: id,
-        id: `${j}`,
+        fieldIndex: j,
         label: name,
-        value: name,
-        key: `${i}-${j}`,
+        value: `${key}-field-${j}`,
+        key: `${key}-field-${j}`,
       }));
 
       return {
         tableId: id,
-        id: `${i}`,
         label: parentName,
-        value: parentName,
-        key: `${i}`,
+        value: key,
+        key,
         children,
       };
     });
@@ -38,9 +38,10 @@ export default function SearchBar({ tables }) {
       prefix={<IconSearch />}
       emptyContent={<div className="p-3 popover-theme">{t("not_found")}</div>}
       filterTreeNode
-      placeholder={t("search")}
-      onChange={(node) => {
-        const { tableId, id, children } = node;
+      placeholder={t("search_tables_and_fields")}
+      onSelect={(_, selected, node) => {
+        if (!selected) return;
+        const { tableId, fieldIndex } = node;
 
         setSelectedElement((prev) => ({
           ...prev,
@@ -48,17 +49,20 @@ export default function SearchBar({ tables }) {
           open: true,
           element: ObjectType.TABLE,
         }));
-        document
-          .getElementById(`scroll_table_${tableId}`)
-          .scrollIntoView({ behavior: "smooth" });
-
-        if (!children) {
-          document
-            .getElementById(`scroll_table_${tableId}_input_${id}`)
-            .focus();
-        }
+        locateTable(tableId);
+        requestAnimationFrame(() => {
+          const tableElementId = `scroll_table_${tableId}`;
+          const field =
+            fieldIndex === undefined
+              ? null
+              : document.getElementById(
+                  `${tableElementId}_input_${fieldIndex}`,
+                );
+          const element = field ?? document.getElementById(tableElementId);
+          element?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+          field?.focus({ preventScroll: true });
+        });
       }}
-      onChangeWithObject
       className="w-full"
     />
   );
