@@ -116,6 +116,6 @@ SELECT json_build_object(
 
 export const postgres = {
   query,
-  minVersion: "PostgreSQL 9.4",
+  minVersion: "PostgreSQL 10",
   cli: "psql -At -d <database> -f drawdb-schema.sql > drawdb-schema.json",
 };

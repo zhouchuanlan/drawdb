@@ -329,7 +329,7 @@ export default function Modal({
 
         applyImportedDiagram(imported);
 
-        const skipped = ["views", "indexes", "checks"]
+        const skipped = ["views", "indexes", "checks", "referential_actions"]
           .filter((key) => imported.skipped[key] > 0)
           .map((key) =>
             t(`import_db_${key}`, { count: imported.skipped[key] }),
@@ -337,7 +337,7 @@ export default function Modal({
         Toast.success({
           content: [
             t("import_db_summary", {
-              tables: t("import_db_tables", { count: tables.length }),
+              tables: t("import_db_tables", { count: imported.tables.length }),
               relationships: t("import_db_relationships", {
                 count: imported.relationships.length,
               }),

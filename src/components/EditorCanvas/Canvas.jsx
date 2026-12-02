@@ -102,7 +102,32 @@ export default function Canvas() {
   });
   const { emitAwareness } = useCollab();
   const lastLinkingRef = useRef(false);
+  const panGesture = useRef(null);
   const rightClickPanned = useRef(false);
+  const [spacePanning, setSpacePanning] = useState(false);
+  const handTool = layout.panTool || spacePanning;
+
+  useEventListener("keydown", (e) => {
+    if (
+      e.code !== "Space" ||
+      e.defaultPrevented ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.altKey ||
+      e.target?.isContentEditable ||
+      e.target?.closest?.(
+        "input, textarea, select, button, a, [role='button'], [role='dialog'], .semi-modal, .semi-sidesheet, .monaco-editor",
+      )
+    ) {
+      return;
+    }
+    e.preventDefault();
+    setSpacePanning(true);
+  });
+  useEventListener("keyup", (e) => {
+    if (e.code === "Space") setSpacePanning(false);
+  });
+  useEventListener("blur", () => setSpacePanning(false));
 
   useEffect(() => {
     if (linking) {
@@ -130,11 +155,6 @@ export default function Canvas() {
   const [hoveredTable, setHoveredTable] = useState({
     tableId: null,
     fieldId: null,
-  });
-  const [panning, setPanning] = useState({
-    isPanning: false,
-    panStart: { x: 0, y: 0 },
-    cursorStart: { x: 0, y: 0 },
   });
   const [areaResize, setAreaResize] = useState({ id: -1, dir: "none" });
   const [areaInitDimensions, setAreaInitDimensions] = useState({
@@ -420,28 +440,44 @@ export default function Canvas() {
     return { x, y };
   };
 
+  const moveCanvas = (e) => {
+    const gesture = panGesture.current;
+    if (!gesture || gesture.id !== e.pointerId) return false;
+
+    const dx = gesture.x - e.clientX;
+    const dy = gesture.y - e.clientY;
+    if (dx || dy || gesture.moved) {
+      gesture.moved = true;
+      setTransform({
+        pan: {
+          x: gesture.pan.x + dx / gesture.zoom,
+          y: gesture.pan.y + dy / gesture.zoom,
+        },
+      });
+    }
+    return true;
+  };
+
+  const finishPan = (e) => {
+    const gesture = panGesture.current;
+    if (!gesture || gesture.id !== e.pointerId) return;
+
+    panGesture.current = null;
+    pointer.setStyle("default");
+    if (gesture.moved) {
+      if (gesture.button === 2) rightClickPanned.current = true;
+      setSaveState(State.SAVING);
+    }
+  };
+
   /**
    * @param {PointerEvent} e
    */
   const handlePointerMove = (e) => {
+    if (moveCanvas(e)) return;
     if (selectedElement.open && !layout.sidebar) return;
 
     if (!e.isPrimary) return;
-
-    if (panning.isPanning) {
-      setTransform((prev) => ({
-        ...prev,
-        pan: {
-          x:
-            panning.panStart.x +
-            (panning.cursorStart.x - pointer.spaces.screen.x) / transform.zoom,
-          y:
-            panning.panStart.y +
-            (panning.cursorStart.y - pointer.spaces.screen.y) / transform.zoom,
-        },
-      }));
-      return;
-    }
 
     if (layout.readOnly) return;
 
@@ -509,7 +545,6 @@ export default function Canvas() {
     if (areaResize.id !== -1) {
       if (areaResize.dir === "none") return;
       let newDims = { ...areaInitDimensions };
-      setPanning((old) => ({ ...old, isPanning: false }));
       const { x, y } = coordinatesAfterSnappingToGrid(pointer.spaces.diagram);
 
       switch (areaResize.dir) {
@@ -566,6 +601,40 @@ export default function Canvas() {
     }
   };
 
+  const isTableEditorOpen =
+    selectedElement.open &&
+    !layout.sidebar &&
+    (selectedElement.element === ObjectType.TABLE ||
+      selectedElement.element === ObjectType.VIEW);
+
+  const beginPan = (e) => {
+    const { button, pointerId } = e;
+    if (
+      !e.isPrimary ||
+      isTableEditorOpen ||
+      (button !== 1 && button !== 2 && !(button === 0 && handTool))
+    ) {
+      return;
+    }
+
+    // Capture before a table or field starts dragging, and keep the gesture
+    // active when the pointer passes over the sidebar or leaves the canvas.
+    e.stopPropagation();
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(pointerId);
+    if (button === 2) rightClickPanned.current = false;
+    panGesture.current = {
+      id: pointerId,
+      button,
+      x: e.clientX,
+      y: e.clientY,
+      pan: transform.pan,
+      zoom: transform.zoom,
+      moved: false,
+    };
+    pointer.setStyle("grabbing");
+  };
+
   /**
    * @param {PointerEvent} e
    */
@@ -573,46 +642,21 @@ export default function Canvas() {
     const elementPointerDown = elementPointerDownRef.current;
     elementPointerDownRef.current = null;
 
-    if (!e.isPrimary) return;
+    if (!e.isPrimary || isTableEditorOpen || e.button !== 0) return;
 
-    // don't pan if the sidesheet for editing a table is open
-    if (
-      (selectedElement.element === ObjectType.TABLE ||
-        selectedElement.element === ObjectType.VIEW) &&
-      selectedElement.open &&
-      !layout.sidebar
-    )
-      return;
-
-    const isMouseLeftButton = e.button === 0;
-    const isMouseMiddleButton = e.button === 1;
-    const isMouseRightButton = e.button === 2;
-
-    if (isMouseLeftButton) {
-      setBulkSelectRect({
-        x1: pointer.spaces.diagram.x,
-        y1: pointer.spaces.diagram.y,
-        x2: pointer.spaces.diagram.x,
-        y2: pointer.spaces.diagram.y,
-        show: elementPointerDown === null || !elementPointerDown.element.locked,
-        ctrlKey: e.ctrlKey,
-        metaKey: e.metaKey,
-      });
-      if (elementPointerDown !== null) {
-        handlePointerDownOnElement(e, elementPointerDown);
-      }
-      pointer.setStyle("crosshair");
-    } else if (isMouseMiddleButton || isMouseRightButton) {
-      if (isMouseRightButton) rightClickPanned.current = false;
-      setPanning({
-        isPanning: true,
-        panStart: transform.pan,
-        // Diagram space depends on the current panning.
-        // Use screen space to avoid circular dependencies and undefined behavior.
-        cursorStart: pointer.spaces.screen,
-      });
-      pointer.setStyle("grabbing");
+    setBulkSelectRect({
+      x1: pointer.spaces.diagram.x,
+      y1: pointer.spaces.diagram.y,
+      x2: pointer.spaces.diagram.x,
+      y2: pointer.spaces.diagram.y,
+      show: elementPointerDown === null || !elementPointerDown.element.locked,
+      ctrlKey: e.ctrlKey,
+      metaKey: e.metaKey,
+    });
+    if (elementPointerDown !== null) {
+      handlePointerDownOnElement(e, elementPointerDown);
     }
+    pointer.setStyle("crosshair");
   };
 
   const isDragging = () => {
@@ -638,16 +682,14 @@ export default function Canvas() {
     );
   };
 
-  const didPan = () =>
-    !(
-      transform.pan.x === panning.panStart.x &&
-      transform.pan.y === panning.panStart.y
-    );
-
   /**
    * @param {PointerEvent} e
    */
   const handlePointerUp = (e) => {
+    if (moveCanvas(e)) {
+      finishPan(e);
+      return;
+    }
     if (selectedElement.open && !layout.sidebar) return;
 
     if (!e.isPrimary) return;
@@ -737,11 +779,6 @@ export default function Canvas() {
     setDragging(notDragging);
     carriedTablesRef.current = [];
 
-    if (panning.isPanning && didPan()) {
-      setSaveState(State.SAVING);
-      if (e.button === 2) rightClickPanned.current = true;
-    }
-    setPanning((old) => ({ ...old, isPanning: false }));
     pointer.setStyle("default");
 
     if (linking) handleLinking();
@@ -812,7 +849,6 @@ export default function Canvas() {
   };
 
   const handleGripField = useCallback(() => {
-    setPanning((old) => ({ ...old, isPanning: false }));
     setDragging(notDragging);
     setLinking(true);
   }, []);
@@ -891,6 +927,7 @@ export default function Canvas() {
     "wheel",
     (e) => {
       e.preventDefault();
+      if (panGesture.current) return;
 
       if (e.ctrlKey || e.metaKey) {
         const eagernessFactor = 0.05;
@@ -937,7 +974,8 @@ export default function Canvas() {
       <div
         className="w-full h-full"
         style={{
-          cursor: pointer.style,
+          cursor:
+            handTool && pointer.style === "default" ? "grab" : pointer.style,
           backgroundColor: settings.mode === "dark" ? darkBgTheme : "white",
         }}
       >
@@ -945,15 +983,27 @@ export default function Canvas() {
           id="diagram"
           ref={canvasRef}
           onPointerMove={handlePointerMove}
+          onPointerDownCapture={beginPan}
           onPointerDown={handlePointerDown}
           onPointerUp={handlePointerUp}
+          onPointerCancel={finishPan}
+          onLostPointerCapture={finishPan}
           onContextMenu={(e) => {
-            if (rightClickPanned.current) {
+            if (
+              rightClickPanned.current ||
+              (panGesture.current?.button === 2 && panGesture.current.moved)
+            ) {
               e.preventDefault();
               rightClickPanned.current = false;
             }
           }}
-          className="absolute w-full h-full touch-none"
+          className={`absolute w-full h-full touch-none ${
+            pointer.style === "grabbing"
+              ? "[&_*]:cursor-grabbing!"
+              : handTool
+                ? "[&_*]:cursor-grab!"
+                : ""
+          }`}
           viewBox={`${viewBox.left} ${viewBox.top} ${viewBox.width} ${viewBox.height}`}
         >
           {settings.showGrid && (

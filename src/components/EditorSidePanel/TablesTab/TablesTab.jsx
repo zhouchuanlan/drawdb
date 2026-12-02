@@ -39,7 +39,7 @@ export default function TablesTab() {
   return (
     <>
       <div className="flex gap-2">
-        <SearchBar tables={tables} />
+        <SearchBar tables={tables} locateTable={locateTable} />
         <div>
           <Button
             block
