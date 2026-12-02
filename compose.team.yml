@@ -1,0 +1,46 @@
+services:
+  drawdb:
+    build:
+      context: .
+      target: production
+    ports:
+      - "${DRAWDB_PORT:-5173}:80"
+    environment:
+      DRAWDB_TEAM_SHARING: "true"
+    volumes:
+      - ./server/team-proxy.conf:/etc/nginx/locations/team.conf:ro
+    depends_on:
+      - team-api
+    restart: unless-stopped
+
+  team-api:
+    build:
+      context: .
+      target: team-api
+    environment:
+      PGHOST: postgres
+      PGDATABASE: drawdb
+      PGUSER: drawdb
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: drawdb
+      POSTGRES_USER: drawdb
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - team-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U drawdb -d drawdb"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  team-data:

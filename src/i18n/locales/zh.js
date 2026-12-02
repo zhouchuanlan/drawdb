@@ -231,8 +231,28 @@ const zh = {
     copy_link: "复制链接",
     readme: "说明文档",
     failed_to_load: "加载失败。请确认链接是否正确。",
-    share_info:
-      "* 分享此链接不会创建实时协作会话。",
+    unsaved_changes: "更改尚未保存",
+    team_diagram: "团队图表",
+    team_publish: "发布团队图表",
+    team_publish_hint:
+      "将当前图表发布为 PostgreSQL 共享副本。进入团队图表后，点击“分享”邀请同事。",
+    team_owner_hint: "请收藏当前管理地址，并将下方的编辑或查看链接发给同事。",
+    team_member_hint:
+      "持有编辑链接的成员可以保存更改。刷新页面即可看到同事已保存的版本。",
+    team_edit_link: "编辑链接",
+    team_view_link: "查看链接",
+    team_rotate: "重置团队链接",
+    team_rotate_confirm: "重置后，现有的编辑和查看链接将立即失效。继续吗？",
+    team_gist_snapshot: "创建 Gist 快照",
+    team_invalid_link: "链接无效或已被重置。",
+    team_unavailable: "无法连接团队存储，请检查连接后重试。",
+    team_conflict:
+      "其他成员已保存新版本。你的修改仍在页面上，可以先通过“文件 → 另存为”保留副本，再载入最新版本。",
+    team_reload: "载入最新版本",
+    team_save_failed: "保存失败，你的修改仍在页面上。连接恢复后可重试。",
+    team_too_large: "图表超过了 8 MiB 的共享大小限制。",
+    team_copy_manually: "请选中并手动复制链接。",
+    share_info: "* 分享此链接不会创建实时协作会话。",
     supported_types: "支持的文件类型：",
     bulk_update: "批量更新",
     multiselect: "多选",
@@ -260,7 +280,8 @@ const zh = {
     see_all: "查看全部",
     snap_to_grid: "对齐网格线",
     inherits: "继承",
-    merging_column_w_inherited_definition: "表 '{{tableName}}' 中带有继承定义的列 '{{fieldName}}' 将被合并",
+    merging_column_w_inherited_definition:
+      "表 '{{tableName}}' 中带有继承定义的列 '{{fieldName}}' 将被合并",
     no_saved_diagrams: "您还没有保存的图表",
     saved_as_copy: "已另存为副本。打开：",
     toolbar: "工具栏",
@@ -279,9 +300,12 @@ const zh = {
     no_foreign_keys_found: "未找到关系",
     all_relations_already_connected: "所有关系均已连接",
     auto_connect_fk_modal_title: "自动连接外键",
-    auto_connect_fk_modal_description: "要自动建立 PK/FK 关系，您的列应遵循标准命名约定：",
-    auto_connect_fk_rule_1: "表前缀 + 主键列（例如：对于主键为 'id' 的表 'users'，使用 user_id 或 users_id）",
-    auto_connect_fk_rule_2: "匹配的主键列名（例如：author_id 与父表中的 author_id 匹配）",
+    auto_connect_fk_modal_description:
+      "要自动建立 PK/FK 关系，您的列应遵循标准命名约定：",
+    auto_connect_fk_rule_1:
+      "表前缀 + 主键列（例如：对于主键为 'id' 的表 'users'，使用 user_id 或 users_id）",
+    auto_connect_fk_rule_2:
+      "匹配的主键列名（例如：author_id 与父表中的 author_id 匹配）",
     auto_connect_fk_modal_question: "是否扫描图表并建立匹配的关系？",
     migrations: "迁移",
     generate_migration: "生成迁移",
@@ -295,7 +319,8 @@ const zh = {
     show_comments: "显示注释",
     configure_custom_types: "配置自定义类型",
     type_color: "颜色",
-    custom_types_description: "定义默认不支持的自定义数据类型。创建或编辑列时可以使用这些类型。",
+    custom_types_description:
+      "定义默认不支持的自定义数据类型。创建或编辑列时可以使用这些类型。",
     type_data_corrupted: "已配置的类型数据已损坏。",
     no_custom_types: "您还没有配置任何类型",
     close: "关闭",
@@ -338,10 +363,13 @@ const zh = {
     duplicate_views: "重复声明了名为 '{{viewName}}' 的视图",
     view_name_clashes_w_table: "视图 '{{viewName}}' 与某个表同名",
     join_w_no_table: "视图 '{{viewName}}' 中有未指定表的连接",
-    join_w_no_condition: "视图 '{{viewName}}' 中对 '{{tableName}}' 的连接没有条件",
-    join_out_of_order: "视图 '{{viewName}}' 中对 '{{tableName}}' 的连接引用了在其之后才连接的表",
+    join_w_no_condition:
+      "视图 '{{viewName}}' 中对 '{{tableName}}' 的连接没有条件",
+    join_out_of_order:
+      "视图 '{{viewName}}' 中对 '{{tableName}}' 的连接引用了在其之后才连接的表",
     empty_view_column: "视图 '{{viewName}}' 中有空的输出列",
-    duplicate_view_columns: "视图 '{{viewName}}' 中输出列 '{{columnName}}' 重复",
+    duplicate_view_columns:
+      "视图 '{{viewName}}' 中输出列 '{{columnName}}' 重复",
     lock: "锁定",
     unlock: "解锁",
     edit_dbml: "编辑 DBML",
@@ -368,9 +396,12 @@ const zh = {
     overwrite_checkbox: "覆盖复选框",
     file_contains_error: "文件包含错误。",
     file_missing_diagram_properties: "文件缺少图表所需的属性。",
-    imported_diagram_database_mismatch: "导入的图表与当前打开的图表使用的数据库不一致。",
-    relationship_references_missing_table: "关系 {{relationshipName}} 引用了不存在的表。",
-    relationship_references_missing_field: "关系 {{relationshipName}} 引用了不存在的列。",
+    imported_diagram_database_mismatch:
+      "导入的图表与当前打开的图表使用的数据库不一致。",
+    relationship_references_missing_table:
+      "关系 {{relationshipName}} 引用了不存在的表。",
+    relationship_references_missing_field:
+      "关系 {{relationshipName}} 引用了不存在的列。",
     ready_to_import: "一切正常，现在可以导入了。",
     import_from_database: "从数据库导入",
     start_database_description: "从已有数据库读取表结构。",
@@ -388,8 +419,10 @@ const zh = {
     database_column_attributes: "属性",
     database_empty_schema: "此数据库中没有找到表。",
     database_connection_invalid: "请检查主机、端口、数据库和用户名。",
-    database_connection_local_only: "请通过 localhost 打开编辑器以直接连接数据库。",
-    database_connection_auth_failed: "数据库拒绝访问，请检查用户名、密码和权限。",
+    database_connection_local_only:
+      "请通过 localhost 打开编辑器以直接连接数据库。",
+    database_connection_auth_failed:
+      "数据库拒绝访问，请检查用户名、密码和权限。",
     database_connection_unreachable: "无法连接数据库，请检查主机、端口和网络。",
     database_connection_failed:
       "无法读取表结构，请检查数据库名称、版本、权限和 TLS 设置。",
@@ -398,7 +431,8 @@ const zh = {
     import_db_summary: "已导入 {{tables}}和{{relationships}}。",
     import_db_skipped: "未导入 {{items}}。",
     import_db_referential_actions_other: "{{count}} 个外键的更新和删除规则",
-    import_will_overwrite_current: "当前图表不为空。导入新图表将覆盖当前的更改。",
+    import_will_overwrite_current:
+      "当前图表不为空。导入新图表将覆盖当前的更改。",
     all: "全部",
     all_databases: "所有数据库",
     all_types: "所有类型",

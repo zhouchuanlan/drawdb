@@ -27,11 +27,34 @@ import {
 import { databases } from "../../../data/databases";
 import { MODAL } from "../../../data/constants";
 import { create, patch, SHARE_FILENAME } from "../../../api/gists";
-import { getCustomTypes } from "../../../utils/customTypes";
+import { getUsedCustomTypes } from "../../../utils/customTypes";
 import { Slot, useExtensions } from "../../../context/ExtensionsContext";
+import TeamShare from "./TeamShare";
+import { teamSharingEnabled } from "../../../api/teamDiagrams";
 import { queryConfig } from "../../../utils/queryConfig";
 
-export default function Share({ title, setModal }) {
+export default function Share(props) {
+  const { team } = useContext(IdContext);
+  const { t } = useTranslation();
+  const extensions = useExtensions();
+  const [legacy, setLegacy] = useState(false);
+  if (extensions?.["share-modal-content"])
+    return extensions["share-modal-content"];
+  if (team || (teamSharingEnabled && !legacy))
+    return (
+      <div className="space-y-4">
+        <TeamShare />
+        {!team && (
+          <Button theme="borderless" onClick={() => setLegacy(true)}>
+            {t("team_gist_snapshot")}
+          </Button>
+        )}
+      </div>
+    );
+  return <GistShare {...props} />;
+}
+
+function GistShare({ title, setModal }) {
   const { t } = useTranslation();
   const { gistId, setGistId } = useContext(IdContext);
   const [loading, setLoading] = useState(true);
@@ -43,9 +66,6 @@ export default function Share({ title, setModal }) {
   const { views } = useViews();
   const { transform } = useTransform();
   const [error, setError] = useState(null);
-
-  const extensions = useExtensions();
-  const customContent = extensions?.["share-modal-content"];
 
   const [embedSettings, setEmbedSettings] = useState({
     theme: null,
@@ -67,21 +87,7 @@ export default function Share({ title, setModal }) {
   }, [gistId, embedSettings]);
 
   const diagramToString = useCallback(() => {
-    const allCustomTypes = getCustomTypes();
-    const usedFieldTypes = new Set(
-      tables.flatMap((t) => t.fields.map((f) => f.type.toUpperCase())),
-    );
-    const usedCustomTypes = {};
-    for (const [db, types] of Object.entries(allCustomTypes)) {
-      for (const [name, entry] of Object.entries(types)) {
-        if (usedFieldTypes.has(name)) {
-          if (!usedCustomTypes[db]) usedCustomTypes[db] = {};
-          usedCustomTypes[db][name] = entry;
-        }
-      }
-    }
-    const hasCustomTypes = Object.keys(usedCustomTypes).length > 0;
-
+    const customTypes = getUsedCustomTypes(tables);
     return JSON.stringify({
       title,
       tables: tables,
@@ -93,7 +99,7 @@ export default function Share({ title, setModal }) {
       ...(sqlHeader && { sqlHeader: sqlHeader }),
       ...(databases[database].hasTypes && { types: types }),
       ...(databases[database].hasEnums && { enums: enums }),
-      ...(hasCustomTypes && { customTypes: usedCustomTypes }),
+      ...(Object.keys(customTypes).length && { customTypes }),
       transform: transform,
     });
   }, [
@@ -124,10 +130,6 @@ export default function Share({ title, setModal }) {
   }, [gistId, setModal, setGistId]);
 
   useEffect(() => {
-    if (customContent) {
-      setLoading(false);
-      return;
-    }
     const updateOrGenerateLink = async () => {
       try {
         setLoading(true);
@@ -157,10 +159,6 @@ export default function Share({ title, setModal }) {
         Toast.error(t("oops_smth_went_wrong"));
       });
   };
-
-  if (customContent) {
-    return <div>{customContent}</div>;
-  }
 
   return (
     <div>

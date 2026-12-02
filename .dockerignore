@@ -34,3 +34,6 @@ docker-compose.yml
 
 # Ignore OS-specific files
 .DS_Store
+.git
+.local
+.env.*

@@ -193,7 +193,7 @@ export default function ControlPanel({
   useEffect(() => {
     if (modal === MODAL.NONE) setOpenedFromStart(false);
   }, [modal]);
-  const { saveState, setSaveState } = useSaveState();
+  const { saveState: editorSaveState, setSaveState } = useSaveState();
   const { layout, setLayout } = useLayout();
   const { settings, setSettings } = useSettings();
   const {
@@ -221,7 +221,9 @@ export default function ControlPanel({
   const { selectedElement, setSelectedElement } = useSelect();
   const { transform, setTransform } = useTransform();
   const { t, i18n } = useTranslation();
-  const { version, gistId, setGistId } = useContext(IdContext);
+  const { version, gistId, setGistId, team, saveTeam, teamSaveState } =
+    useContext(IdContext);
+  const saveState = team ? teamSaveState : editorSaveState;
   const isTemplate = useMatch("/editor/templates/:id");
   const navigate = useNavigateWithParams();
   const extensions = useExtensions();
@@ -1140,6 +1142,8 @@ export default function ControlPanel({
     setLayout((prev) => ({ ...prev, dbmlEditor: !prev.dbmlEditor }));
   };
   const save = async () => {
+    if (layout.readOnly) return;
+    if (team) return saveTeam();
     if (typeof extensions.cloudSave === "function") {
       // TODO: dont have blank here have null
       const isNew = diagramId === "blank";
@@ -1356,6 +1360,7 @@ export default function ControlPanel({
         disabled: layout.readOnly,
       },
       delete_diagram: {
+        disabled: Boolean(team) || layout.readOnly,
         warning: {
           title: t("delete_diagram"),
           message: t("are_you_sure_delete_diagram"),
@@ -2408,6 +2413,7 @@ export default function ControlPanel({
           <Tooltip content={t("versions")} position="bottom">
             <button
               className="py-1 px-2 hover-2 rounded-sm text-xl -mt-0.5"
+              disabled={Boolean(team)}
               onClick={() => setSidesheet(SIDESHEET.VERSIONS)}
             >
               <i className="fa-solid fa-code-branch" />
@@ -2440,6 +2446,8 @@ export default function ControlPanel({
     switch (saveState) {
       case State.NONE:
         return t("no_changes");
+      case State.UNSAVED:
+        return t("unsaved_changes");
       case State.LOADING:
         return t("loading");
       case State.SAVED:
@@ -2489,6 +2497,7 @@ export default function ControlPanel({
                 />
               )}
               <Slot name="diagram-title-prefix" />
+              {team && <Tag color="blue">{t("team_diagram")}</Tag>}
               <div
                 className="text-xl flex items-center gap-1 me-1"
                 onPointerEnter={(e) => e.isPrimary && setShowEditName(true)}

@@ -13,7 +13,7 @@ import ViewsContextProvider from "../context/ViewsContext";
 import WorkSpace from "../components/Workspace";
 import { useThemedPage } from "../hooks";
 
-export default function Editor() {
+export default function Editor({ team }) {
   useThemedPage();
 
   return (
@@ -29,7 +29,7 @@ export default function Editor() {
                       <ViewsContextProvider>
                         <TablesContextProvider>
                           <SaveStateContextProvider>
-                            <WorkSpace />
+                            <WorkSpace team={team} />
                           </SaveStateContextProvider>
                         </TablesContextProvider>
                       </ViewsContextProvider>
