@@ -1,5 +1,6 @@
 import { BrowserRouter, Routes, Route, useLocation } from "react-router-dom";
 import { useLayoutEffect } from "react";
+import MyDiagrams from "./pages/MyDiagrams";
 import TeamEditor from "./pages/TeamEditor";
 import Editor from "./pages/Editor";
 import BugReport from "./pages/BugReport";
@@ -13,6 +14,7 @@ export default function App() {
   const routes = (
     <Routes>
       <Route path="/" element={<LandingPage />} />
+      <Route path="/diagrams" element={<MyDiagrams />} />
       <Route path="/editor" element={<Editor />} />
       <Route path="/editor/team/:id" element={<TeamEditor />} />
       <Route path="/editor/diagrams/:id" element={<Editor />} />

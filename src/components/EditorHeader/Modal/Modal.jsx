@@ -17,7 +17,6 @@ import {
   useAreas,
   useDiagram,
   useEnums,
-  useNavigateWithParams,
   useNotes,
   useSettings,
   useTransform,
@@ -96,10 +95,9 @@ export default function Modal({
     type: STATUS.NONE,
     message: "",
   });
-  const [selectedDiagramId, setSelectedDiagramId] = useState(0);
+  const [selectedPath, setSelectedPath] = useState("");
   const [saveAsTitle, setSaveAsTitle] = useState(title);
   const [aiImporting, setAiImporting] = useState(false);
-  const navigate = useNavigateWithParams();
   const { importSqlWithAi } = useExtensions();
 
   useEffect(() => {
@@ -351,8 +349,8 @@ export default function Modal({
         return;
       }
       case MODAL.OPEN:
-        if (!selectedDiagramId) return;
-        navigate(`/editor/diagrams/${selectedDiagramId}`, "_blank");
+        if (!selectedPath) return;
+        window.location.assign(selectedPath);
         setModal(MODAL.NONE);
         return;
       case MODAL.RENAME:
@@ -409,10 +407,7 @@ export default function Modal({
         );
       case MODAL.OPEN:
         return (
-          <Open
-            selectedDiagramId={selectedDiagramId}
-            setSelectedDiagramId={setSelectedDiagramId}
-          />
+          <Open selectedPath={selectedPath} setSelectedPath={setSelectedPath} />
         );
       case MODAL.SAVEAS:
         return (
@@ -482,6 +477,7 @@ export default function Modal({
   };
 
   const okDisabled =
+    (modal === MODAL.OPEN && !selectedPath) ||
     (error && error?.type === STATUS.ERROR) ||
     (modal === MODAL.IMPORT && (error.type === STATUS.ERROR || !importData)) ||
     (modal === MODAL.RENAME && title === "") ||

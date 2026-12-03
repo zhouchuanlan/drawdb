@@ -17,6 +17,8 @@ const en = {
     new_window: "New window",
     no_saved_diagrams: "You have no saved diagrams",
     open: "Open",
+    my_diagrams: "My diagrams",
+    recent_activity: "Recent activity",
     open_recent: "Open Recent",
     save: "Save",
     save_as: "Save as",

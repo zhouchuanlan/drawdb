@@ -14,7 +14,7 @@ import Canvas from "./EditorCanvas/Canvas";
 import { CanvasContextProvider } from "../context/CanvasContext";
 import SidePanel from "./EditorSidePanel/SidePanel";
 import { DB, State } from "../data/constants";
-import { db } from "../data/db";
+import { db, lastDiagramPath, rememberDiagram } from "../data/db";
 import {
   useLayout,
   useSettings,
@@ -381,6 +381,13 @@ export default function WorkSpace({ forcedDiagramId, team } = {}) {
     };
 
     const loadLatestDiagram = async () => {
+      if (!searchParams.size) {
+        const path = await lastDiagramPath();
+        if (path) {
+          navigate(path, { replace: true });
+          return;
+        }
+      }
       let diagram;
       try {
         diagram = await db.diagrams.orderBy("lastModified").last();
@@ -403,6 +410,10 @@ export default function WorkSpace({ forcedDiagramId, team } = {}) {
 
       setDiagramSource(source);
       if (source === "local") {
+        rememberDiagram(id);
+        db.diagrams
+          .update(diagram.id, { lastOpened: new Date() })
+          .catch(() => {});
         setLayout((prev) => ({ ...prev, readOnly: false }));
       } else if (typeof diagram.canWrite === "boolean") {
         setLayout((prev) => ({ ...prev, readOnly: !diagram.canWrite }));

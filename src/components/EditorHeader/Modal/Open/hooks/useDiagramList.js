@@ -18,6 +18,7 @@ export function useDiagramList() {
   const currentUserId = extensions?.cloudCurrentUserId ?? null;
 
   const local = useLiveQuery(() => db.diagrams.toArray(), []);
+  const bookmarks = useLiveQuery(() => db.teamBookmarks.toArray(), []);
   const [cloud, setCloud] = useState(() =>
     cloudEnabled ? { loading: true, error: null, items: null } : DISABLED,
   );
@@ -43,10 +44,11 @@ export function useDiagramList() {
   }, [cloudEnabled, cloudList]);
 
   return {
-    loading: cloud.loading || local === undefined,
+    loading: cloud.loading || local === undefined || bookmarks === undefined,
     error: cloud.error && (readError(cloud.error) || t("failed_to_load_short")),
     cloud: cloud.items ?? [],
     local: local ?? [],
+    bookmarks: bookmarks ?? [],
     cloudEnabled,
     currentUserId,
   };

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { db } from "../data/db";
 import { teamRequest } from "../api/teamDiagrams";
 import { State } from "../data/constants";
 
@@ -28,6 +29,12 @@ export default function useTeamSave(team, document, autosave, setLastSaved) {
         });
         revision.current = result.revision;
         saved.current = document;
+        db.teamBookmarks
+          .update([team.id, team.role], {
+            name: document.title,
+            database: document.database,
+          })
+          .catch(() => {});
         setLastSaved(new Date().toLocaleString());
       }
       setSaveState(State.SAVED);

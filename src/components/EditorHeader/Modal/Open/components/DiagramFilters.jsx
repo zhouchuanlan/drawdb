@@ -11,13 +11,15 @@ export default function DiagramFilters({
   databaseOptions,
   source,
   onSourceChange,
-  showSourceFilter,
+  cloudEnabled,
+  hasTeam,
   onClear,
 }) {
   const { t } = useTranslation();
   const sourceOptions = [
     { value: ALL, label: t("all_types") },
-    { value: "cloud", label: t("cloud") },
+    ...(cloudEnabled ? [{ value: "cloud", label: t("cloud") }] : []),
+    ...(hasTeam ? [{ value: "team", label: t("team_diagram") }] : []),
     { value: "local", label: t("local") },
   ];
   const hasActiveFilters =
@@ -39,7 +41,7 @@ export default function DiagramFilters({
         optionList={databaseOptions}
         className="min-w-[150px]"
       />
-      {showSourceFilter && (
+      {(cloudEnabled || hasTeam) && (
         <Select
           value={source}
           onChange={onSourceChange}

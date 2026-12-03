@@ -13,6 +13,8 @@ const zh = {
     new: "新建",
     new_window: "在新标签中打开",
     open: "打开",
+    my_diagrams: "我的图表",
+    recent_activity: "最近使用",
     open_recent: "打开最近的图表",
     save: "保存",
     save_as: "另存为",
