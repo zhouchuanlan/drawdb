@@ -18,10 +18,14 @@ services:
       context: .
       target: team-api
     environment:
+      # Comma-separated database hosts and ports reachable by the import service.
+      DRAWDB_SCHEMA_TARGETS: ${DRAWDB_SCHEMA_TARGETS-host.docker.internal:5432,host.docker.internal:3306,postgres:5432}
       PGHOST: postgres
       PGDATABASE: drawdb
       PGUSER: drawdb
       PGPASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       postgres:
         condition: service_healthy

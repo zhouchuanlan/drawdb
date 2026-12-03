@@ -14,7 +14,8 @@ FROM node:20-alpine AS team-api
 WORKDIR /app
 COPY --from=team-deps /app/node_modules ./node_modules
 COPY package.json ./
-COPY server/teamApi.js server/teamDiagrams.js ./server/
+COPY server/teamApi.js server/teamDiagrams.js server/databaseSchema.js ./server/
+COPY src/utils/importFrom/schemaQuery/ ./src/utils/importFrom/schemaQuery/
 COPY src/data/constants.js ./src/data/
 USER node
 EXPOSE 3001

@@ -133,7 +133,11 @@ function SchemaPreview({ schema }) {
   );
 }
 
-export default function DatabaseConnection({ sourceDb, setSchema }) {
+export default function DatabaseConnection({
+  sourceDb,
+  setSchema,
+  teamServer,
+}) {
   const { t } = useTranslation();
   const [preview, setPreview] = useState(null);
   const [error, setError] = useState("");
@@ -203,7 +207,10 @@ export default function DatabaseConnection({ sourceDb, setSchema }) {
         }}
       >
         <p className="text-sm text-[var(--semi-color-text-1)]">
-          {t("database_connect_hint", { database: databases[sourceDb].name })}
+          {t(
+            teamServer ? "database_connect_team_hint" : "database_connect_hint",
+            { database: databases[sourceDb].name },
+          )}
         </p>
         <fieldset disabled={loading} className="min-w-0 space-y-3">
           <div className="grid grid-cols-[minmax(0,1fr)_6rem] gap-3">
@@ -212,7 +219,7 @@ export default function DatabaseConnection({ sourceDb, setSchema }) {
               <input
                 name="host"
                 className={`${inputClass} mt-1`}
-                defaultValue="127.0.0.1"
+                defaultValue={teamServer ? "host.docker.internal" : "127.0.0.1"}
                 maxLength={253}
                 required
               />
