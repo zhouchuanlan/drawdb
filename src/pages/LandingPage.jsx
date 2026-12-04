@@ -1,5 +1,4 @@
 import { useState, useEffect } from "react";
-import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import SimpleCanvas from "../components/SimpleCanvas";
 import Navbar from "../components/Navbar";
@@ -27,7 +26,6 @@ function shortenNumber(number) {
 }
 
 export default function LandingPage() {
-  const { t } = useTranslation();
   const [stats, setStats] = useState({ stars: 18000, forks: 1200 });
 
   useEffect(() => {
@@ -96,9 +94,6 @@ export default function LandingPage() {
                 className="inline-block py-3 text-white transition-all duration-300 rounded-full shadow-lg bg-sky-900 ps-7 pe-6 hover:bg-sky-800"
               >
                 Try it for yourself <i className="bi bi-arrow-right ms-1"></i>
-              </Link>
-              <Link to="/diagrams" className="inline-block px-4 py-3 underline">
-                {t("my_diagrams")}
               </Link>
             </div>
           </div>

@@ -1,21 +1,31 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import logo from "../assets/logo_light_160.png";
 import { SideSheet } from "@douyinfe/semi-ui";
 import { IconMenu } from "@douyinfe/semi-icons";
 import { socials } from "../data/socials";
 
 export default function Navbar() {
+  const { t } = useTranslation();
   const [openMenu, setOpenMenu] = useState(false);
 
   return (
     <>
       <div className="py-4 px-12 sm:px-4 flex justify-between items-center">
         <div className="flex items-center justify-between w-full">
-          <Link to="/">
-            <img src={logo} alt="logo" className="h-[48px] sm:h-[32px]" />
-          </Link>
-          <div className="md:hidden flex gap-12">
+          <div className="flex items-center gap-4 sm:gap-3">
+            <Link to="/">
+              <img src={logo} alt="logo" className="h-[48px] sm:h-[32px]" />
+            </Link>
+            <Link
+              to="/diagrams"
+              className="inline-flex min-h-10 items-center whitespace-nowrap rounded-full bg-sky-900 px-4 font-semibold text-white hover:bg-sky-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-sky-900"
+            >
+              {t("my_diagrams")}
+            </Link>
+          </div>
+          <div className="md:hidden flex gap-8 lg:gap-3">
             <Link
               className="text-lg font-semibold hover:text-sky-800 transition-colors duration-300"
               onClick={() =>
@@ -45,7 +55,7 @@ export default function Navbar() {
               Docs
             </Link>
           </div>
-          <div className="md:hidden block space-x-3 ms-12">
+          <div className="md:hidden block space-x-3 lg:space-x-0">
             <a
               title="Jump to Github"
               className="px-2 py-2 hover:opacity-60 transition-all duration-300 rounded-full text-2xl"
@@ -80,8 +90,8 @@ export default function Navbar() {
               target="_blank"
               rel="noreferrer"
             >
-               <i className="fa-solid fa-heart text-rose-300" />
-               <i className="absolute top-1.5 left-1.5 fa-regular fa-heart text-rose-400" />
+              <i className="fa-solid fa-heart text-rose-300" />
+              <i className="absolute top-1.5 left-1.5 fa-regular fa-heart text-rose-400" />
             </a>
           </div>
         </div>
