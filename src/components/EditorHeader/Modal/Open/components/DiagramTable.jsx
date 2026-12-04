@@ -54,7 +54,11 @@ function useColumns({ showType, showOwner, currentUserId }) {
       sortable: true,
       render: ({ entry }) => entry.name,
     },
-    showType && { key: "type", label: t("type"), render: TypeCell },
+    showType && {
+      key: "type",
+      label: t("type"),
+      render: ({ entry }) => <TypeCell entry={entry} />,
+    },
     showOwner && {
       key: "owner",
       label: t("owner"),
