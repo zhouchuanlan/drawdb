@@ -25,3 +25,35 @@ db.version(67)
 db.on("populate", (transaction) => {
   transaction.templates.bulkAdd(templateSeeds).catch((e) => console.log(e));
 });
+
+db.version(68).stores({
+  teamBookmarks: "[diagramId+role]",
+});
+
+const lastDiagramKey = "drawdb:lastDiagram";
+
+export function rememberDiagram(diagramId, role) {
+  try {
+    localStorage.setItem(lastDiagramKey, JSON.stringify({ diagramId, role }));
+  } catch {
+    // Browsers with storage disabled can still open a diagram by link.
+  }
+}
+
+export async function lastDiagramPath() {
+  try {
+    const last = JSON.parse(localStorage.getItem(lastDiagramKey));
+    if (!last?.diagramId) return null;
+    if (last.role) {
+      const bookmark = await db.teamBookmarks.get([last.diagramId, last.role]);
+      return bookmark
+        ? `/editor/team/${bookmark.diagramId}#${bookmark.token}`
+        : null;
+    }
+    if (await db.diagrams.get({ diagramId: last.diagramId }))
+      return `/editor/diagrams/${last.diagramId}`;
+  } catch {
+    // Fall back to the most recently saved local diagram.
+  }
+  return null;
+}

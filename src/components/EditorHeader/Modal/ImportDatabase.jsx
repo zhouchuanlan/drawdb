@@ -43,9 +43,10 @@ export default function ImportDatabase({
   const { settings } = useSettings();
   const [cliCopied, setCliCopied] = useState(false);
   const [method, setMethod] = useState("direct");
+  const teamServer = window.__DRAWDB_CONFIG__?.teamSharing === "true";
   const canConnect =
-    import.meta.env.DEV &&
-    localHosts.has(window.location.hostname) &&
+    (teamServer ||
+      (import.meta.env.DEV && localHosts.has(window.location.hostname))) &&
     directDatabases.has(sourceDb);
   const isEmpty =
     !tables.length && !notes.length && !areas.length && !views.length;
@@ -190,7 +191,11 @@ export default function ImportDatabase({
           keepDOM={false}
         >
           <TabPane tab={t("database_connect_direct")} itemKey="direct">
-            <DatabaseConnection sourceDb={sourceDb} setSchema={setSchema} />
+            <DatabaseConnection
+              sourceDb={sourceDb}
+              setSchema={setSchema}
+              teamServer={teamServer}
+            />
           </TabPane>
           <TabPane tab={t("database_connect_manual")} itemKey="manual">
             {manualImport}

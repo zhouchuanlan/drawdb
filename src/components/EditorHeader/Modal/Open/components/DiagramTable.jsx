@@ -11,6 +11,14 @@ import {
 
 function TypeCell({ entry }) {
   const { t } = useTranslation();
+  if (entry.source === SOURCE.team) {
+    return (
+      <Tag size="small" color="blue">
+        {t("team_diagram")} ·{" "}
+        {t({ owner: "owner", edit: "edit", view: "read_only" }[entry.role])}
+      </Tag>
+    );
+  }
   const isCloud = entry.source === SOURCE.cloud;
   return (
     <Tag size="small" color={isCloud ? "cyan" : "grey"}>
@@ -28,13 +36,13 @@ function OwnerCell({ entry, currentUserId }) {
       </Tag>
     );
   }
-  return (
-    <span className="text-sm">{ownerLabel(entry, currentUserId, t)}</span>
-  );
+  return <span className="text-sm">{ownerLabel(entry, currentUserId, t)}</span>;
 }
 
 function formatTimestamp(date) {
-  return date ? `${date.toLocaleDateString()} ${date.toLocaleTimeString()}` : "";
+  return date
+    ? `${date.toLocaleDateString()} ${date.toLocaleTimeString()}`
+    : "";
 }
 
 function useColumns({ showType, showOwner, currentUserId }) {
@@ -46,7 +54,11 @@ function useColumns({ showType, showOwner, currentUserId }) {
       sortable: true,
       render: ({ entry }) => entry.name,
     },
-    showType && { key: "type", label: t("type"), render: TypeCell },
+    showType && {
+      key: "type",
+      label: t("type"),
+      render: ({ entry }) => <TypeCell entry={entry} />,
+    },
     showOwner && {
       key: "owner",
       label: t("owner"),
@@ -58,10 +70,10 @@ function useColumns({ showType, showOwner, currentUserId }) {
       render: ({ entry }) => databaseName(entry.database, t),
     },
     {
-      key: "lastModified",
-      label: t("last_modified"),
+      key: "lastOpened",
+      label: t("recent_activity"),
       sortable: true,
-      render: ({ entry }) => formatTimestamp(entry.lastModified),
+      render: ({ entry }) => formatTimestamp(entry.lastOpened),
     },
     {
       key: "size",
@@ -76,7 +88,7 @@ export default function DiagramTable({
   entries,
   sort,
   onSort,
-  selectedDiagramId,
+  selectedPath,
   onSelect,
   showType,
   showOwner,
@@ -111,12 +123,12 @@ export default function DiagramTable({
       </thead>
       <tbody>
         {entries.map((entry) => {
-          const selected = selectedDiagramId === entry.diagramId;
+          const selected = selectedPath === entry.path;
           return (
             <tr
-              key={`${entry.source}-${entry.diagramId}`}
+              key={`${entry.source}-${entry.diagramId}-${entry.role ?? ""}`}
               className={`cursor-pointer ${selected ? "bg-blue-300/30" : "hover-1"}`}
-              onClick={() => onSelect(entry.diagramId)}
+              onClick={() => onSelect(entry.path)}
             >
               {columns.map((column) => (
                 <td key={column.key} className="py-2 px-3">

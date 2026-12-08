@@ -3,7 +3,7 @@ import { databases } from "../../../../data/databases";
 const KILOBYTE = 1024;
 const MEGABYTE = 1024 * KILOBYTE;
 
-export const SOURCE = { cloud: "cloud", local: "local" };
+export const SOURCE = { cloud: "cloud", local: "local", team: "team" };
 export const ALL = "all";
 
 export function formatSize(bytes) {
@@ -39,23 +39,29 @@ function toDate(value) {
 
 function toEntry(raw, source, size) {
   return {
-    raw,
+    path:
+      source === SOURCE.team
+        ? `/editor/team/${raw.diagramId}#${raw.token}`
+        : `/editor/diagrams/${raw.diagramId}`,
+    role: raw.role,
+    lastOpened: toDate(
+      Math.max(new Date(raw.lastOpened || 0), new Date(raw.lastModified || 0)),
+    ),
     source,
     diagramId: raw.diagramId,
     name: raw.name ?? "",
     database: raw.database || "generic",
-    owner: source === SOURCE.cloud ? (raw.owner ?? null) : null,
+    owner: source === SOURCE.cloud ? raw.owner ?? null : null,
     size,
     lastModified: toDate(raw.lastModified),
   };
 }
 
-export function mergeDiagrams(cloud, local) {
+export function mergeDiagrams(cloud, local, bookmarks) {
   return [
+    ...bookmarks.map((d) => toEntry(d, SOURCE.team, null)),
     ...cloud.map((d) => toEntry(d, SOURCE.cloud, d.sizeBytes ?? 0)),
-    ...local.map((d) =>
-      toEntry(d, SOURCE.local, JSON.stringify(d).length),
-    ),
+    ...local.map((d) => toEntry(d, SOURCE.local, JSON.stringify(d).length)),
   ];
 }
 
@@ -83,6 +89,8 @@ export function filterDiagrams(entries, { query, database, source }) {
 const comparators = {
   name: (a, b) => a.name.localeCompare(b.name),
   size: (a, b) => a.size - b.size,
+  lastOpened: (a, b) =>
+    (a.lastOpened?.getTime() ?? 0) - (b.lastOpened?.getTime() ?? 0),
   lastModified: (a, b) => timeOf(a) - timeOf(b),
 };
 

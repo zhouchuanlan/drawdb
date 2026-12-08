@@ -17,6 +17,8 @@ const en = {
     new_window: "New window",
     no_saved_diagrams: "You have no saved diagrams",
     open: "Open",
+    my_diagrams: "My diagrams",
+    recent_activity: "Recent activity",
     open_recent: "Open Recent",
     save: "Save",
     save_as: "Save as",
@@ -237,7 +239,8 @@ const en = {
       "Pick a ready-made schema, like a blog or an online store.",
     start_blank: "Blank canvas",
     start_blank_description: "Design a new schema from scratch.",
-    start_database_description: "Read table structure from an existing database.",
+    start_database_description:
+      "Read table structure from an existing database.",
     start_sql_description: "Paste or upload CREATE TABLE statements.",
     start_dbml_description: "Upload a .dbml file, e.g. from dbdiagram.io.",
     start_json_description: "Open a diagram exported from drawDB.",
@@ -263,6 +266,30 @@ const en = {
     copy_link: "Copy link",
     readme: "README",
     failed_to_load: "Failed to load. Make sure the link is correct.",
+    unsaved_changes: "Unsaved changes",
+    team_diagram: "Team diagram",
+    team_publish: "Publish team diagram",
+    team_publish_hint:
+      "Publish a shared copy to PostgreSQL. Open Share in the team diagram to invite colleagues.",
+    team_owner_hint:
+      "Keep the current address for managing access. Send colleagues an edit or view link below.",
+    team_member_hint:
+      "Anyone with an edit link can save changes. Refresh to see changes saved by colleagues.",
+    team_edit_link: "Edit link",
+    team_view_link: "View link",
+    team_rotate: "Reset team links",
+    team_rotate_confirm: "Invalidate the existing edit and view links?",
+    team_gist_snapshot: "Create a Gist snapshot",
+    team_invalid_link: "This link is invalid or has been revoked.",
+    team_unavailable:
+      "Team storage is unavailable. Check the connection and try again.",
+    team_conflict:
+      "Another editor saved a newer version. Your changes are still on screen. Save a copy from the File menu before reloading.",
+    team_reload: "Load latest version",
+    team_save_failed:
+      "Save failed. Your edits are still on screen. Retry when the connection is restored.",
+    team_too_large: "This diagram exceeds the 8 MiB sharing limit.",
+    team_copy_manually: "Select and copy the link manually.",
     share_info:
       "* Sharing this link will not create a live real-time collaboration session.",
     show_relationship_labels: "Show relationship labels",
@@ -325,6 +352,12 @@ const en = {
     import_from_database: "Import from database",
     database_connect_direct: "Direct connection",
     database_connect_manual: "Run SQL manually",
+    database_connect_team_hint:
+      "The team server connects to {{database}}. For a database on the Docker host, use host.docker.internal.",
+    database_connection_target:
+      "This host and port are not enabled for import. Add the host:port to DRAWDB_SCHEMA_TARGETS in the deployment environment.",
+    database_connection_origin:
+      "Open the import form on the same host and port as the team editor.",
     database_connect_hint:
       "Read table structure from {{database}} using a one-time connection from this machine. Connection details are not saved.",
     database_host: "Host",

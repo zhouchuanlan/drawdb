@@ -103,67 +103,86 @@ function send(res, status, result) {
   res.end(JSON.stringify(result));
 }
 
+// With no target list this handler is available only to the local Vite editor.
+export function schemaHandler(targets) {
+  return async (req, res, next) => {
+    if (req.url !== "/api/database-schema") return next();
+
+    const { host, origin, "content-type": contentType } = req.headers;
+    const protocol = req.socket.encrypted ? "https" : "http";
+    if (targets) {
+      if (
+        !host ||
+        (origin !== `http://${host}` && origin !== `https://${host}`)
+      ) {
+        return send(res, 403, { error: "database_connection_origin" });
+      }
+    } else if (
+      !loopbackAddresses.has(req.socket.remoteAddress) ||
+      !loopbackHost.test(host ?? "") ||
+      origin !== `${protocol}://${host}`
+    ) {
+      return send(res, 403, { error: "database_connection_local_only" });
+    }
+    if (req.method !== "POST") {
+      res.setHeader("Allow", "POST");
+      return send(res, 405, { error: "database_connection_invalid" });
+    }
+    if (contentType?.split(";")[0] !== "application/json") {
+      return send(res, 415, { error: "database_connection_invalid" });
+    }
+
+    const connection = await readConnection(req).catch(() => null);
+    if (!connection) {
+      return send(res, 400, { error: "database_connection_invalid" });
+    }
+    if (targets) {
+      const host = connection.host.toLowerCase();
+      const address = isIP(host) === 6 ? `[${host}]` : host;
+      if (!targets.has(`${address}:${connection.port}`)) {
+        return send(res, 403, { error: "database_connection_target" });
+      }
+    }
+    try {
+      const schema = await fetchSchema(connection);
+      if (
+        !Array.isArray(schema?.tables) ||
+        !Array.isArray(schema?.relationships)
+      ) {
+        throw new Error("Invalid schema result");
+      }
+      return send(res, 200, { schema });
+    } catch (error) {
+      // Driver errors may contain connection details. Return a fixed message.
+      const authFailed = [
+        "28P01",
+        "28000",
+        "ER_ACCESS_DENIED_ERROR",
+        "ER_DBACCESS_DENIED_ERROR",
+      ].includes(error.code);
+      const unavailable = [
+        "ECONNREFUSED",
+        "ENOTFOUND",
+        "EAI_AGAIN",
+        "ETIMEDOUT",
+        "ENETUNREACH",
+        "EHOSTUNREACH",
+      ].includes(error.code);
+      const reason = authFailed
+        ? "database_connection_auth_failed"
+        : unavailable
+          ? "database_connection_unreachable"
+          : "database_connection_failed";
+      return send(res, 502, { error: reason });
+    }
+  };
+}
+
 export function databaseSchema() {
   return {
     name: "drawdb-database-schema",
     configureServer(server) {
-      server.middlewares.use(async (req, res, next) => {
-        if (req.url !== "/api/database-schema") return next();
-
-        const { host, origin, "content-type": contentType } = req.headers;
-        const protocol = req.socket.encrypted ? "https" : "http";
-        if (
-          !loopbackAddresses.has(req.socket.remoteAddress) ||
-          !loopbackHost.test(host ?? "") ||
-          origin !== `${protocol}://${host}`
-        ) {
-          return send(res, 403, { error: "database_connection_local_only" });
-        }
-        if (req.method !== "POST") {
-          res.setHeader("Allow", "POST");
-          return send(res, 405, { error: "database_connection_invalid" });
-        }
-        if (contentType?.split(";")[0] !== "application/json") {
-          return send(res, 415, { error: "database_connection_invalid" });
-        }
-
-        const connection = await readConnection(req).catch(() => null);
-        if (!connection) {
-          return send(res, 400, { error: "database_connection_invalid" });
-        }
-        try {
-          const schema = await fetchSchema(connection);
-          if (
-            !Array.isArray(schema?.tables) ||
-            !Array.isArray(schema?.relationships)
-          ) {
-            throw new Error("Invalid schema result");
-          }
-          return send(res, 200, { schema });
-        } catch (error) {
-          // Driver errors may contain connection details. Return a fixed message.
-          const authFailed = [
-            "28P01",
-            "28000",
-            "ER_ACCESS_DENIED_ERROR",
-            "ER_DBACCESS_DENIED_ERROR",
-          ].includes(error.code);
-          const unavailable = [
-            "ECONNREFUSED",
-            "ENOTFOUND",
-            "EAI_AGAIN",
-            "ETIMEDOUT",
-            "ENETUNREACH",
-            "EHOSTUNREACH",
-          ].includes(error.code);
-          const reason = authFailed
-            ? "database_connection_auth_failed"
-            : unavailable
-              ? "database_connection_unreachable"
-              : "database_connection_failed";
-          return send(res, 502, { error: reason });
-        }
-      });
+      server.middlewares.use(schemaHandler());
     },
   };
 }

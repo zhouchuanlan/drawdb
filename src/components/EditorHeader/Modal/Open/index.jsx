@@ -13,7 +13,7 @@ import {
 import DiagramFilters from "./components/DiagramFilters";
 import DiagramTable from "./components/DiagramTable";
 
-const DEFAULT_SORT = { key: "lastModified", dir: "desc" };
+const DEFAULT_SORT = { key: "lastOpened", dir: "desc" };
 
 function InfoBanner({ type, children }) {
   return (
@@ -28,10 +28,17 @@ function InfoBanner({ type, children }) {
   );
 }
 
-export default function Open({ selectedDiagramId, setSelectedDiagramId }) {
+export default function Open({ selectedPath, setSelectedPath }) {
   const { t } = useTranslation();
-  const { loading, error, cloud, local, cloudEnabled, currentUserId } =
-    useDiagramList();
+  const {
+    loading,
+    error,
+    cloud,
+    local,
+    bookmarks,
+    cloudEnabled,
+    currentUserId,
+  } = useDiagramList();
 
   const [query, setQuery] = useState("");
   const [database, setDatabase] = useState(ALL);
@@ -44,11 +51,11 @@ export default function Open({ selectedDiagramId, setSelectedDiagramId }) {
     setSource(ALL);
   };
 
-  const diagrams = useMemo(() => mergeDiagrams(cloud, local), [cloud, local]);
-  const dbOptions = useMemo(
-    () => databaseOptions(diagrams, t),
-    [diagrams, t],
+  const diagrams = useMemo(
+    () => mergeDiagrams(cloud, local, bookmarks),
+    [cloud, local, bookmarks],
   );
+  const dbOptions = useMemo(() => databaseOptions(diagrams, t), [diagrams, t]);
   const visible = useMemo(
     () =>
       sortDiagrams(filterDiagrams(diagrams, { query, database, source }), sort),
@@ -86,7 +93,8 @@ export default function Open({ selectedDiagramId, setSelectedDiagramId }) {
         databaseOptions={dbOptions}
         source={source}
         onSourceChange={setSource}
-        showSourceFilter={cloudEnabled}
+        cloudEnabled={cloudEnabled}
+        hasTeam={bookmarks.length > 0}
         onClear={clearFilters}
       />
       <div className="max-h-[360px] overflow-auto">
@@ -95,9 +103,9 @@ export default function Open({ selectedDiagramId, setSelectedDiagramId }) {
             entries={visible}
             sort={sort}
             onSort={(key) => setSort((current) => nextSort(current, key))}
-            selectedDiagramId={selectedDiagramId}
-            onSelect={setSelectedDiagramId}
-            showType={cloudEnabled}
+            selectedPath={selectedPath}
+            onSelect={setSelectedPath}
+            showType={cloudEnabled || bookmarks.length > 0}
             showOwner={showOwner}
             currentUserId={currentUserId}
           />

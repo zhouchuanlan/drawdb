@@ -112,3 +112,21 @@ export function mergeCustomTypes(incoming) {
   }
   saveCustomTypes(existing);
 }
+
+export function getUsedCustomTypes(tables) {
+  const allCustomTypes = getCustomTypes();
+  if (!Object.keys(allCustomTypes).length) return {};
+  const usedFieldTypes = new Set(
+    tables.flatMap((t) => t.fields.map((f) => f.type.toUpperCase())),
+  );
+  const usedCustomTypes = {};
+  for (const [db, types] of Object.entries(allCustomTypes)) {
+    for (const [name, entry] of Object.entries(types)) {
+      if (usedFieldTypes.has(name)) {
+        if (!usedCustomTypes[db]) usedCustomTypes[db] = {};
+        usedCustomTypes[db][name] = entry;
+      }
+    }
+  }
+  return usedCustomTypes;
+}

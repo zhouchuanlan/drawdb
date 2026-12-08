@@ -14,7 +14,7 @@ import Canvas from "./EditorCanvas/Canvas";
 import { CanvasContextProvider } from "../context/CanvasContext";
 import SidePanel from "./EditorSidePanel/SidePanel";
 import { DB, State } from "../data/constants";
-import { db } from "../data/db";
+import { db, lastDiagramPath, rememberDiagram } from "../data/db";
 import {
   useLayout,
   useSettings,
@@ -38,7 +38,9 @@ import { databases } from "../data/databases";
 import { isRtl } from "../i18n/utils/rtl";
 import { useMatch, useParams, useSearchParams } from "react-router-dom";
 import { get, SHARE_FILENAME } from "../api/gists";
-import { mergeCustomTypes } from "../utils/customTypes";
+import { teamSharingEnabled } from "../api/teamDiagrams";
+import useTeamSave from "../hooks/useTeamSave";
+import { getUsedCustomTypes, mergeCustomTypes } from "../utils/customTypes";
 import {
   readDismissedBanners,
   addDismissedBanner,
@@ -53,7 +55,7 @@ export const IdContext = createContext({
 
 const SIDEPANEL_MIN_WIDTH = 374;
 
-export default function WorkSpace({ forcedDiagramId } = {}) {
+export default function WorkSpace({ forcedDiagramId, team } = {}) {
   const [gistId, setGistId] = useState("");
   const [version, setVersion] = useState("");
   const [loadedFromGistId, setLoadedFromGistId] = useState("");
@@ -67,6 +69,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
   const [selectedDb, setSelectedDb] = useState("");
   const [startWith, setStartWith] = useState(null);
 
+  const [teamLinks, setTeamLinks] = useState(team?.links);
   const [diagramSource, setDiagramSource] = useState(null);
   const [dismissedBanners, setDismissedBanners] =
     useState(readDismissedBanners);
@@ -105,6 +108,42 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
   const extensions = useMemo(() => extensionValues ?? {}, [extensionValues]);
   const cloudOnly = typeof extensions.cloudSave === "function";
   const cloudLoad = extensions.cloudLoad;
+
+  const teamDocument = useMemo(() => {
+    if (team ? diagramSource !== "team" : !teamSharingEnabled) return null;
+    return {
+      title,
+      database,
+      tables,
+      relationships,
+      notes,
+      subjectAreas: areas,
+      views,
+      sqlHeader,
+      ...(databases[database].hasEnums && { enums }),
+      ...(databases[database].hasTypes && { types }),
+      customTypes: getUsedCustomTypes(tables),
+      ...(team && { transform: team.document.transform }),
+    };
+  }, [
+    team,
+    diagramSource,
+    title,
+    database,
+    tables,
+    relationships,
+    notes,
+    areas,
+    views,
+    sqlHeader,
+    enums,
+    types,
+  ]);
+  const {
+    flush: saveTeam,
+    problem: teamProblem,
+    saveState: teamSaveState,
+  } = useTeamSave(team, teamDocument, settings.autosave, setLastSaved);
 
   const handleResize = (e) => {
     if (!resize) return;
@@ -342,6 +381,13 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
     };
 
     const loadLatestDiagram = async () => {
+      if (!searchParams.size) {
+        const path = await lastDiagramPath();
+        if (path) {
+          navigate(path, { replace: true });
+          return;
+        }
+      }
       let diagram;
       try {
         diagram = await db.diagrams.orderBy("lastModified").last();
@@ -364,6 +410,10 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
 
       setDiagramSource(source);
       if (source === "local") {
+        rememberDiagram(id);
+        db.diagrams
+          .update(diagram.id, { lastOpened: new Date() })
+          .catch(() => {});
         setLayout((prev) => ({ ...prev, readOnly: false }));
       } else if (typeof diagram.canWrite === "boolean") {
         setLayout((prev) => ({ ...prev, readOnly: !diagram.canWrite }));
@@ -429,6 +479,21 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
       }
     };
 
+    if (team) {
+      const doc = team.document;
+      applyDiagramState({
+        ...doc,
+        name: doc.title,
+        references: doc.relationships,
+        areas: doc.subjectAreas,
+        pan: doc.transform?.pan,
+        zoom: doc.transform?.zoom,
+      });
+      setLayout((prev) => ({ ...prev, readOnly: team.role === "view" }));
+      setDiagramSource("team");
+      return;
+    }
+
     const shareId = searchParams.get("shareId");
     if (shareId) {
       const existingDiagram = await db.diagrams.get({
@@ -458,6 +523,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
       return;
     }
   }, [
+    team,
     cloudLoad,
     setTransform,
     setRedoStack,
@@ -489,6 +555,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
   };
 
   useEffect(() => {
+    if (team) return;
     if (
       tables?.length === 0 &&
       areas?.length === 0 &&
@@ -505,6 +572,7 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
       setSaveState(State.SAVING);
     }
   }, [
+    team,
     undoStack,
     redoStack,
     settings.autosave,
@@ -522,19 +590,19 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
   ]);
 
   useEffect(() => {
-    if (!settings.autosave || tables.length === 0) return;
+    if (team || !settings.autosave || tables.length === 0) return;
 
     const timer = setTimeout(() => setSaveState(State.SAVING), 500);
     return () => clearTimeout(timer);
-  }, [transform.zoom, settings.autosave, tables.length, setSaveState]);
+  }, [team, transform.zoom, settings.autosave, tables.length, setSaveState]);
 
   useEffect(() => {
-    if (layout.readOnly) return;
+    if (team || layout.readOnly) return;
 
     if (saveState !== State.SAVING) return;
 
     save();
-  }, [saveState, layout, save]);
+  }, [team, saveState, layout, save]);
 
   useEffect(() => {
     document.title = "Editor | drawDB";
@@ -544,7 +612,20 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
 
   return (
     <div className="h-full flex flex-col overflow-hidden theme">
-      <IdContext.Provider value={{ gistId, setGistId, version, setVersion }}>
+      <IdContext.Provider
+        value={{
+          gistId,
+          setGistId,
+          version,
+          setVersion,
+          team,
+          teamDocument,
+          teamLinks,
+          setTeamLinks,
+          saveTeam,
+          teamSaveState,
+        }}
+      >
         <ControlPanel
           title={title}
           setTitle={setTitle}
@@ -556,6 +637,24 @@ export default function WorkSpace({ forcedDiagramId } = {}) {
           onBackToStart={() => setShowSelectDbModal(true)}
         />
       </IdContext.Provider>
+      {teamProblem && (
+        <div
+          role="alert"
+          className="flex items-center justify-center gap-3 px-4 py-2 bg-amber-100 text-amber-950"
+        >
+          {t(teamProblem)}
+          {teamProblem === "team_conflict" ? (
+            <Button onClick={() => window.location.reload()}>
+              {t("team_reload")}
+            </Button>
+          ) : (
+            (teamProblem === "team_save_failed" ||
+              teamProblem === "team_too_large") && (
+              <Button onClick={saveTeam}>{t("save")}</Button>
+            )
+          )}
+        </div>
+      )}
       <div
         className="flex h-full overflow-y-auto"
         onPointerUp={(e) => e.isPrimary && setResize(false)}
