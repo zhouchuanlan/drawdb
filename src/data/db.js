@@ -40,14 +40,15 @@ export function rememberDiagram(diagramId, role) {
   }
 }
 
-export async function lastDiagramPath() {
+export async function lastDiagramPath(email) {
   try {
     const last = JSON.parse(localStorage.getItem(lastDiagramKey));
     if (!last?.diagramId) return null;
     if (last.role) {
+      if (!email) return null;
       const bookmark = await db.teamBookmarks.get([last.diagramId, last.role]);
-      return bookmark
-        ? `/editor/team/${bookmark.diagramId}#${bookmark.token}`
+      return bookmark && (!bookmark.email || bookmark.email === email)
+        ? `/editor/team/${bookmark.diagramId}${bookmark.token ? "#" + bookmark.token : ""}`
         : null;
     }
     if (await db.diagrams.get({ diagramId: last.diagramId }))

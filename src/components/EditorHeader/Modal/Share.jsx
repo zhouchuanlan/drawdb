@@ -33,11 +33,22 @@ import TeamShare from "./TeamShare";
 import { teamSharingEnabled } from "../../../api/teamDiagrams";
 import { queryConfig } from "../../../utils/queryConfig";
 
+import { useSession } from "../../../api/session";
+import { LoginForm } from "../../../pages/Login";
+
 export default function Share(props) {
   const { team } = useContext(IdContext);
   const { t } = useTranslation();
   const extensions = useExtensions();
   const [legacy, setLegacy] = useState(false);
+  const email = useSession();
+  if (!email)
+    return (
+      <>
+        <p className="mb-4">登录团队工作区后即可分享此图。</p>
+        <LoginForm />
+      </>
+    );
   if (extensions?.["share-modal-content"])
     return extensions["share-modal-content"];
   if (team || (teamSharingEnabled && !legacy))

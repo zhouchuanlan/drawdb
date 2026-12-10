@@ -14,8 +14,13 @@ function TypeCell({ entry }) {
   if (entry.source === SOURCE.team) {
     return (
       <Tag size="small" color="blue">
-        {t("team_diagram")} ·{" "}
-        {t({ owner: "owner", edit: "edit", view: "read_only" }[entry.role])}
+        <span
+          className="inline-block max-w-48 truncate align-bottom"
+          title={entry.projectName}
+        >
+          {entry.projectName || t("team_diagram")}
+        </span>{" "}
+        · {t({ owner: "owner", edit: "edit", view: "read_only" }[entry.role])}
       </Tag>
     );
   }

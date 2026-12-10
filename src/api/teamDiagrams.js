@@ -5,7 +5,10 @@ export const teamSharingEnabled =
   window.__DRAWDB_CONFIG__?.teamSharing === "true";
 
 export function teamUrl(id, token) {
-  return new URL(`/editor/team/${id}#${token}`, window.location.origin).href;
+  return new URL(
+    `/editor/team/${id}${token ? "#" + token : ""}`,
+    window.location.origin,
+  ).href;
 }
 
 export async function teamRequest({
@@ -28,6 +31,8 @@ export async function teamRequest({
     },
     ...(body && { body: JSON.stringify(body) }),
   });
+  if (response.status === 401)
+    window.dispatchEvent(new Event("drawdb-session-expired"));
   if (!response.ok)
     throw Object.assign(new Error("Team request failed"), {
       status: response.status,

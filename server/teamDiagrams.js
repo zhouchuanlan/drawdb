@@ -3,9 +3,14 @@ import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { DB } from "../src/data/constants.js";
 
+import { projectRequest, projectSchema } from "./projects.js";
+import { createTeamAuth } from "./teamAuth.js";
+
 const base = "/api/team-diagrams";
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const digest = (value) => createHash("sha256").update(value).digest("hex");
+const membershipCondition = (emailParam) =>
+  `(project_id IS NULL OR EXISTS (SELECT 1 FROM drawdb_members m WHERE m.project_id=drawdb_shared_diagrams.project_id AND m.email=${emailParam}))`;
 const derive = (key, label) =>
   createHmac("sha256", key).update(label).digest("base64url");
 const secret = () => randomBytes(32).toString("base64url");
@@ -69,10 +74,22 @@ export function createTeamApi(options) {
   pool.on("error", (err) =>
     console.error("Team database connection failed", err.code),
   );
+  const auth = createTeamAuth(pool);
   let schema;
   async function handle(req, res, next) {
     const path = req.url.split("?")[0];
-    if (path !== base && !path.startsWith(base + "/")) return next();
+    const projects =
+      path === "/api/projects" || path.startsWith("/api/projects/");
+    const session = path === "/api/session";
+    const protectedSchema = path === "/api/database-schema";
+    if (
+      !projects &&
+      !session &&
+      !protectedSchema &&
+      path !== base &&
+      !path.startsWith(base + "/")
+    )
+      return next();
     const send = (status, body) => {
       res.writeHead(status, {
         "Content-Type": "application/json",
@@ -81,37 +98,87 @@ export function createTeamApi(options) {
       res.end(JSON.stringify(body));
     };
     try {
-      const [, id, action, ...extra] = path.slice(base.length).split("/");
-      if (extra.length || (id !== undefined && !idPattern.test(id)))
-        throw new HttpError(404);
+      if (session) return await auth.handle(req, res, send);
+      const email = await auth.currentUser(req);
+      if (!email && !(projects && path === "/api/projects/accept"))
+        return send(401, {});
+      if (protectedSchema) return next();
+
       schema ??= pool
         .query(
-          `CREATE TABLE IF NOT EXISTS drawdb_shared_diagrams (
+          `${projectSchema}
+CREATE TABLE IF NOT EXISTS drawdb_shared_diagrams (
         id uuid PRIMARY KEY, document jsonb NOT NULL, revision integer NOT NULL DEFAULT 1,
         owner_hash text NOT NULL, edit_hash text NOT NULL, view_hash text NOT NULL, salt text NOT NULL
-      )`,
+      ); ALTER TABLE drawdb_shared_diagrams ADD COLUMN IF NOT EXISTS project_id uuid REFERENCES drawdb_projects(id);`,
         )
         .catch((err) => {
           schema = null;
           throw err;
         });
       await schema;
+      if (projects) return await projectRequest(pool, req, path, email, send);
+      const [, id, action, ...extra] = path.slice(base.length).split("/");
+      if (extra.length || (id !== undefined && !idPattern.test(id)))
+        throw new HttpError(404);
       if (!id && req.method === "POST") {
-        const { document } = await readDocument(req);
+        const { document, projectId } = await readDocument(req);
+        if (!idPattern.test(projectId)) throw new HttpError(400);
         const id = randomUUID(),
           owner = secret(),
           salt = secret();
         const { edit, view } = accessLinks(owner, salt);
-        await pool.query(
-          "INSERT INTO drawdb_shared_diagrams (id, document, owner_hash, edit_hash, view_hash, salt) VALUES ($1,$2,$3,$4,$5,$6)",
-          [id, document, digest(owner), digest(edit), digest(view), salt],
+        const inserted = await pool.query(
+          "INSERT INTO drawdb_shared_diagrams (id, document, owner_hash, edit_hash, view_hash, salt,project_id) SELECT $1,$2,$3,$4,$5,$6,project_id FROM drawdb_members WHERE project_id=$7 AND email=$8",
+          [
+            id,
+            document,
+            digest(owner),
+            digest(edit),
+            digest(view),
+            salt,
+            projectId,
+            email,
+          ],
         );
+        if (!inserted.rowCount) throw new HttpError(403);
         return send(201, { id, owner });
       }
       if (!id) throw new HttpError(405);
+      if (!req.headers.authorization && !action && req.method === "GET") {
+        const {
+          rows: [diagram],
+        } = await pool.query(
+          `SELECT d.document,d.revision FROM drawdb_shared_diagrams d
+           JOIN drawdb_members m ON m.project_id=d.project_id
+           WHERE d.id=$1 AND m.email=$2`,
+          [id, email],
+        );
+        if (!diagram) throw new HttpError(404);
+        return send(200, { ...diagram, role: "view", links: { view: "" } });
+      }
       const token = /^Bearer ([\w-]{43})$/.exec(
         req.headers.authorization ?? "",
       )?.[1];
+      if (!action && req.method === "DELETE") {
+        if (
+          ![
+            `https://${req.headers.host}`,
+            `http://${req.headers.host}`,
+          ].includes(req.headers.origin)
+        )
+          throw new HttpError(403);
+        const deleted = await pool.query(
+          `DELETE FROM drawdb_shared_diagrams WHERE id=$1 AND (
+              (owner_hash=$2 AND ${membershipCondition("$3")})
+              OR EXISTS (SELECT 1 FROM drawdb_members m
+                         WHERE m.project_id=drawdb_shared_diagrams.project_id AND m.email=$3 AND m.admin)
+            )`,
+          [id, token ? digest(token) : null, email],
+        );
+        if (!deleted.rowCount) throw new HttpError(404);
+        return send(200, {});
+      }
       if (!token) throw new HttpError(404);
       const hash = digest(token);
       const roleSql =
@@ -120,8 +187,8 @@ export function createTeamApi(options) {
         rows: [row],
       } = await pool.query(
         `SELECT ${roleSql} AS role, salt, revision ${req.method === "GET" ? ", document" : ""}
-         FROM drawdb_shared_diagrams WHERE id=$1 AND $2 IN (owner_hash, edit_hash, view_hash)`,
-        [id, hash],
+         FROM drawdb_shared_diagrams WHERE id=$1 AND $2 IN (owner_hash, edit_hash, view_hash) AND ${membershipCondition("$3")}`,
+        [id, hash, email],
       );
       if (!row) throw new HttpError(404);
       if (!action && req.method === "GET") {
@@ -142,10 +209,11 @@ export function createTeamApi(options) {
         if (row.role !== "owner") throw new HttpError(403);
         const salt = secret();
         const links = accessLinks(token, salt);
-        await pool.query(
-          "UPDATE drawdb_shared_diagrams SET salt=$3, edit_hash=$4, view_hash=$5 WHERE id=$1 AND owner_hash=$2",
-          [id, hash, salt, digest(links.edit), digest(links.view)],
+        const rotated = await pool.query(
+          `UPDATE drawdb_shared_diagrams SET salt=$3, edit_hash=$4, view_hash=$5 WHERE id=$1 AND owner_hash=$2 AND ${membershipCondition("$6")}`,
+          [id, hash, salt, digest(links.edit), digest(links.view), email],
         );
+        if (!rotated.rowCount) throw new HttpError(404);
         return send(200, { links });
       }
       if (action || req.method !== "PUT") throw new HttpError(405);
@@ -155,15 +223,15 @@ export function createTeamApi(options) {
         throw new HttpError(400);
       const update = await pool.query(
         `UPDATE drawdb_shared_diagrams SET document=$3, revision=revision+1
-        WHERE id=$1 AND $2 IN (owner_hash,edit_hash) AND revision=$4 RETURNING revision`,
-        [id, hash, document, revision],
+        WHERE id=$1 AND $2 IN (owner_hash,edit_hash) AND revision=$4 AND ${membershipCondition("$5")} RETURNING revision`,
+        [id, hash, document, revision, email],
       );
       if (!update.rowCount) throw new HttpError(409);
       send(200, update.rows[0]);
     } catch (err) {
-      if (!(err instanceof HttpError))
+      if (!(err instanceof HttpError) && !err.publicMessage)
         console.error("Team storage request failed", err.code);
-      send(err.status ?? 503, {});
+      send(err.status ?? 503, { error: err.publicMessage });
     }
   }
   return { handle, close: () => pool.end() };

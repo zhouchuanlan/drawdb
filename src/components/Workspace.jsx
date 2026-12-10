@@ -1,3 +1,4 @@
+import { currentEmail } from "../api/session";
 import {
   useState,
   useEffect,
@@ -382,7 +383,7 @@ export default function WorkSpace({ forcedDiagramId, team } = {}) {
 
     const loadLatestDiagram = async () => {
       if (!searchParams.size) {
-        const path = await lastDiagramPath();
+        const path = await lastDiagramPath(currentEmail());
         if (path) {
           navigate(path, { replace: true });
           return;
@@ -495,7 +496,7 @@ export default function WorkSpace({ forcedDiagramId, team } = {}) {
     }
 
     const shareId = searchParams.get("shareId");
-    if (shareId) {
+    if (shareId && currentEmail()) {
       const existingDiagram = await db.diagrams.get({
         loadedFromGistId: shareId,
       });

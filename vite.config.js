@@ -23,12 +23,12 @@ export default defineConfig(({ mode }) => {
     },
     plugins: [
       react(),
-      databaseSchema(),
       {
         name: "drawdb-team-storage",
         configureServer: teamStorage,
         configurePreviewServer: teamStorage,
       },
+      databaseSchema(),
     ],
   };
 });

@@ -1,3 +1,4 @@
+import { useSession } from "../../../../../api/session";
 import { useEffect, useState } from "react";
 import { useLiveQuery } from "dexie-react-hooks";
 import { useTranslation } from "react-i18next";
@@ -14,11 +15,20 @@ export function useDiagramList() {
   const { t } = useTranslation();
   const extensions = useExtensions();
   const cloudList = extensions?.cloudList;
-  const cloudEnabled = typeof cloudList === "function";
+  const email = useSession();
+  const cloudEnabled = !!email && typeof cloudList === "function";
   const currentUserId = extensions?.cloudCurrentUserId ?? null;
 
   const local = useLiveQuery(() => db.diagrams.toArray(), []);
-  const bookmarks = useLiveQuery(() => db.teamBookmarks.toArray(), []);
+  const bookmarks = useLiveQuery(
+    () =>
+      email
+        ? db.teamBookmarks
+            .filter((row) => !row.email || row.email === email)
+            .toArray()
+        : [],
+    [email],
+  );
   const [cloud, setCloud] = useState(() =>
     cloudEnabled ? { loading: true, error: null, items: null } : DISABLED,
   );
@@ -48,7 +58,7 @@ export function useDiagramList() {
     error: cloud.error && (readError(cloud.error) || t("failed_to_load_short")),
     cloud: cloud.items ?? [],
     local: local ?? [],
-    bookmarks: bookmarks ?? [],
+    bookmarks: email ? bookmarks ?? [] : [],
     cloudEnabled,
     currentUserId,
   };

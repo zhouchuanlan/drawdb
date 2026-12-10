@@ -1,3 +1,4 @@
+import { useProjects } from "../../../api/projects";
 import { Banner, Button, Input, Popconfirm, Toast } from "@douyinfe/semi-ui";
 import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -12,6 +13,11 @@ export default function TeamShare() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
+  const { projects, error: projectError, reload } = useProjects();
+  const available = projects?.filter((p) => p.admin !== null) || [];
+  const [chosen, setChosen] = useState("");
+  const projectId =
+    available.find((p) => p.id === chosen)?.id || available[0]?.id;
   async function publish() {
     setBusy(true);
     setError("");
@@ -27,7 +33,7 @@ export default function TeamShare() {
       } else {
         const result = await teamRequest({
           method: "POST",
-          body: { document: { ...teamDocument, transform } },
+          body: { projectId, document: { ...teamDocument, transform } },
         });
         window.location.assign(teamUrl(result.id, result.owner));
       }
@@ -46,7 +52,30 @@ export default function TeamShare() {
       {!team ? (
         <>
           <p>{t("team_publish_hint")}</p>
-          <Button theme="solid" loading={busy} onClick={publish}>
+          <label>
+            发布到项目{" "}
+            <select
+              value={projectId || ""}
+              onChange={(e) => setChosen(e.target.value)}
+            >
+              {available.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {projectError ? (
+            <button onClick={reload}>{projectError}</button>
+          ) : (
+            projects && !available.length && <p>请先使用邀请链接加入项目。</p>
+          )}
+          <Button
+            disabled={!projectId}
+            theme="solid"
+            loading={busy}
+            onClick={publish}
+          >
             {t("team_publish")}
           </Button>
         </>
