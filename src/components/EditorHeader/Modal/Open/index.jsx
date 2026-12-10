@@ -1,3 +1,4 @@
+import { useDiagramProjects } from "../../../../api/projects";
 import { useMemo, useState } from "react";
 import { Banner, Spin } from "@douyinfe/semi-ui";
 import { useTranslation } from "react-i18next";
@@ -28,7 +29,7 @@ function InfoBanner({ type, children }) {
   );
 }
 
-export default function Open({ selectedPath, setSelectedPath }) {
+export default function Open({ selectedPath, setSelectedPath, renderActions }) {
   const { t } = useTranslation();
   const {
     loading,
@@ -51,9 +52,10 @@ export default function Open({ selectedPath, setSelectedPath }) {
     setSource(ALL);
   };
 
+  const projects = useDiagramProjects(bookmarks);
   const diagrams = useMemo(
-    () => mergeDiagrams(cloud, local, bookmarks),
-    [cloud, local, bookmarks],
+    () => mergeDiagrams(cloud, local, bookmarks, projects),
+    [cloud, local, bookmarks, projects],
   );
   const dbOptions = useMemo(() => databaseOptions(diagrams, t), [diagrams, t]);
   const visible = useMemo(
@@ -115,6 +117,7 @@ export default function Open({ selectedPath, setSelectedPath }) {
           </div>
         )}
       </div>
+      {renderActions?.(visible.find((entry) => entry.path === selectedPath))}
     </div>
   );
 }

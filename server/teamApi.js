@@ -12,8 +12,8 @@ const targets = (process.env.DRAWDB_SCHEMA_TARGETS ?? "")
   .filter(Boolean);
 const readSchema = schemaHandler(new Set(targets));
 const server = createServer((req, res) =>
-  readSchema(req, res, () =>
-    api.handle(req, res, () => {
+  api.handle(req, res, () =>
+    readSchema(req, res, () => {
       res.writeHead(404);
       res.end();
     }),

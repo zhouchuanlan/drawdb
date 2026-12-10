@@ -41,7 +41,7 @@ function toEntry(raw, source, size) {
   return {
     path:
       source === SOURCE.team
-        ? `/editor/team/${raw.diagramId}#${raw.token}`
+        ? `/editor/team/${raw.diagramId}${raw.token ? "#" + raw.token : ""}`
         : `/editor/diagrams/${raw.diagramId}`,
     role: raw.role,
     lastOpened: toDate(
@@ -57,9 +57,14 @@ function toEntry(raw, source, size) {
   };
 }
 
-export function mergeDiagrams(cloud, local, bookmarks) {
+export function mergeDiagrams(cloud, local, bookmarks, projects) {
   return [
-    ...bookmarks.map((d) => toEntry(d, SOURCE.team, null)),
+    ...bookmarks.map((d) => ({
+      ...toEntry(d, SOURCE.team, null),
+      projectName: projects?.[d.diagramId]?.name,
+      projectAdmin: projects?.[d.diagramId]?.admin === true,
+      token: d.token,
+    })),
     ...cloud.map((d) => toEntry(d, SOURCE.cloud, d.sizeBytes ?? 0)),
     ...local.map((d) => toEntry(d, SOURCE.local, JSON.stringify(d).length)),
   ];

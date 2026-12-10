@@ -1,3 +1,4 @@
+import { useSession } from "../../api/session";
 import { useContext, useEffect, useMemo, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { Slot, useExtensions } from "../../context/ExtensionsContext";
@@ -226,6 +227,7 @@ export default function ControlPanel({
   const saveState = team ? teamSaveState : editorSaveState;
   const isTemplate = useMatch("/editor/templates/:id");
   const navigate = useNavigateWithParams();
+  const email = useSession();
   const extensions = useExtensions();
 
   const swapDbmlSnapshot = (entry) => {
@@ -2415,7 +2417,7 @@ export default function ControlPanel({
           <Tooltip content={t("versions")} position="bottom">
             <button
               className="py-1 px-2 hover-2 rounded-sm text-xl -mt-0.5"
-              disabled={Boolean(team)}
+              disabled={!email || Boolean(team)}
               onClick={() => setSidesheet(SIDESHEET.VERSIONS)}
             >
               <i className="fa-solid fa-code-branch" />

@@ -1,3 +1,4 @@
+import { currentEmail } from "../api/session";
 import { useEffect, useState } from "react";
 import { Link, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -18,7 +19,7 @@ function TeamSession({ id, token }) {
   const [error, setError] = useState("");
   useEffect(() => {
     const controller = new AbortController();
-    if (!/^[\w-]{43}$/.test(token)) {
+    if (token && !/^[\w-]{43}$/.test(token)) {
       setError("team_invalid_link");
       return;
     }
@@ -27,10 +28,12 @@ function TeamSession({ id, token }) {
         if (controller.signal.aborted) return;
         if (result.document.customTypes)
           mergeCustomTypes(result.document.customTypes);
+        setTeam({ ...result, id, token });
         rememberDiagram(id, result.role);
         db.teamBookmarks
           .put({
             diagramId: id,
+            email: currentEmail(),
             token,
             role: result.role,
             name: result.document.title,
@@ -38,11 +41,10 @@ function TeamSession({ id, token }) {
             lastOpened: new Date(),
           })
           .catch(() => {});
-        setTeam({ ...result, id, token });
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
-        if (err.status === 404) {
+        if (token && err.status === 404) {
           db.teamBookmarks
             .where({ diagramId: id })
             .filter((row) => row.token === token)
