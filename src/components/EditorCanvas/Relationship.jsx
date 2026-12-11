@@ -26,6 +26,7 @@ const cardinalityOffset = 28;
 
 export default memo(function Relationship({
   data,
+  highlighted,
   startTable,
   endTable,
   startRelatedFieldKeys,
@@ -52,6 +53,7 @@ export default memo(function Relationship({
   return (
     <RelationshipPath
       data={data}
+      highlighted={highlighted}
       startTable={startTable}
       endTable={endTable}
       startRelatedFieldKeys={startRelatedFieldKeys}
@@ -96,6 +98,7 @@ export function RelationshipEditSheet() {
 
 const RelationshipPath = memo(function RelationshipPath({
   data,
+  highlighted,
   startTable,
   endTable,
   startRelatedFieldKeys,
@@ -232,9 +235,12 @@ const RelationshipPath = memo(function RelationshipPath({
 
   if (!d) return null;
 
+  const color = highlighted ? "#0084d1" : data.color;
+
   return (
     <g
       className="select-none group"
+      opacity={highlighted === false ? 0.25 : undefined}
       onDoubleClick={onEdit}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
@@ -251,7 +257,10 @@ const RelationshipPath = memo(function RelationshipPath({
         ref={pathRef}
         d={d}
         className="relationship-path"
-        style={{ stroke: hovered ? undefined : data.color }}
+        style={{
+          stroke: hovered ? undefined : color,
+          strokeWidth: highlighted && !hovered ? 4 : undefined,
+        }}
         fill="none"
         cursor="pointer"
       />
@@ -259,7 +268,7 @@ const RelationshipPath = memo(function RelationshipPath({
         <text
           x={anchors?.label.x ?? 0}
           y={anchors?.label.y ?? 0}
-          fill={data.color ?? (settings.mode === "dark" ? "lightgrey" : "#333")}
+          fill={color ?? (settings.mode === "dark" ? "lightgrey" : "#333")}
           fontSize={labelFontSize}
           fontWeight={500}
           ref={labelRef}
@@ -274,13 +283,13 @@ const RelationshipPath = memo(function RelationshipPath({
             x={anchors.start.x}
             y={anchors.start.y}
             text={cardinalityStart}
-            color={data.color}
+            color={color}
           />
           <CardinalityLabel
             x={anchors.end.x}
             y={anchors.end.y}
             text={cardinalityEnd}
-            color={data.color}
+            color={color}
           />
         </>
       )}

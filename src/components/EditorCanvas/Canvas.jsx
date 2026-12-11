@@ -230,6 +230,28 @@ export default function Canvas() {
     return { areaHiddenTableIds, tableCountByArea };
   }, [areas, tables]);
 
+  const singleTableId =
+    (selectedElement.element === ObjectType.TABLE ||
+      selectedElement.element === ObjectType.NONE) &&
+    selectedTableIds.size === 1 &&
+    bulkSelectedElements.length <= 1
+      ? selectedTableIds.values().next().value
+      : null;
+  const singleTable = tablesById.get(singleTableId);
+  const focusedTableId =
+    singleTable && !singleTable.hidden && !areaHiddenTableIds.has(singleTableId)
+      ? singleTableId
+      : null;
+  const relatedTableIds = useMemo(() => {
+    if (focusedTableId == null) return null;
+    const ids = new Set([focusedTableId]);
+    for (const { startTableId, endTableId } of relationships) {
+      if (startTableId === focusedTableId) ids.add(endTableId);
+      if (endTableId === focusedTableId) ids.add(startTableId);
+    }
+    return ids;
+  }, [focusedTableId, relationships]);
+
   const isSameElement = (el1, el2) => {
     return el1.id === el2.id && el1.type === el2.type;
   };
@@ -655,6 +677,17 @@ export default function Canvas() {
     });
     if (elementPointerDown !== null) {
       handlePointerDownOnElement(e, elementPointerDown);
+    } else if (
+      !e.ctrlKey &&
+      !e.metaKey &&
+      selectedElement.element === ObjectType.TABLE
+    ) {
+      setSelectedElement((prev) => ({
+        ...prev,
+        element: ObjectType.NONE,
+        id: -1,
+        open: false,
+      }));
     }
     pointer.setStyle("crosshair");
   };
@@ -1052,6 +1085,12 @@ export default function Canvas() {
               <Relationship
                 key={e.id}
                 data={e}
+                highlighted={
+                  focusedTableId == null
+                    ? undefined
+                    : e.startTableId === focusedTableId ||
+                      e.endTableId === focusedTableId
+                }
                 startTable={tablesById.get(e.startTableId)}
                 endTable={tablesById.get(e.endTableId)}
                 startRelatedFieldKeys={relatedFieldKeysByTable.get(
@@ -1067,6 +1106,7 @@ export default function Canvas() {
                 key={table.id}
                 tableData={table}
                 isSelected={selectedTableIds.has(table.id)}
+                highlighted={relatedTableIds?.has(table.id)}
                 database={database}
                 relatedFieldKeys={relatedFieldKeysByTable.get(table.id)}
                 setHoveredTable={setHoveredTable}

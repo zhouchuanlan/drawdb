@@ -1,12 +1,9 @@
 import { useMemo } from "react";
-import { useSelect } from "../../../hooks";
 import { TreeSelect } from "@douyinfe/semi-ui";
 import { IconSearch } from "@douyinfe/semi-icons";
-import { ObjectType } from "../../../data/constants";
 import { useTranslation } from "react-i18next";
 
-export default function SearchBar({ tables, locateTable }) {
-  const { setSelectedElement } = useSelect();
+export default function SearchBar({ tables, selectTable }) {
   const { t } = useTranslation();
 
   const treeData = useMemo(() => {
@@ -43,13 +40,7 @@ export default function SearchBar({ tables, locateTable }) {
         if (!selected) return;
         const { tableId, fieldIndex } = node;
 
-        setSelectedElement((prev) => ({
-          ...prev,
-          id: tableId,
-          open: true,
-          element: ObjectType.TABLE,
-        }));
-        locateTable(tableId);
+        selectTable(tableId);
         requestAnimationFrame(() => {
           const tableElementId = `scroll_table_${tableId}`;
           const field =
