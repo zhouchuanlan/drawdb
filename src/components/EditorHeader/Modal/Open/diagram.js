@@ -58,15 +58,29 @@ function toEntry(raw, source, size) {
 }
 
 export function mergeDiagrams(cloud, local, bookmarks, projects) {
+  const publishedLocalIds = new Set();
+  const unavailableTeamIds = new Set();
+  if (projects) {
+    for (const { diagramId, role, sourceLocalDiagramId } of bookmarks) {
+      if (role !== "owner" || !sourceLocalDiagramId) continue;
+      if (projects[diagramId]) publishedLocalIds.add(sourceLocalDiagramId);
+      else unavailableTeamIds.add(diagramId);
+    }
+  }
+
   return [
-    ...bookmarks.map((d) => ({
-      ...toEntry(d, SOURCE.team, null),
-      projectName: projects?.[d.diagramId]?.name,
-      projectAdmin: projects?.[d.diagramId]?.admin === true,
-      token: d.token,
-    })),
+    ...bookmarks
+      .filter((d) => !unavailableTeamIds.has(d.diagramId))
+      .map((d) => ({
+        ...toEntry(d, SOURCE.team, null),
+        projectName: projects?.[d.diagramId]?.name,
+        projectAdmin: projects?.[d.diagramId]?.admin === true,
+        token: d.token,
+      })),
     ...cloud.map((d) => toEntry(d, SOURCE.cloud, d.sizeBytes ?? 0)),
-    ...local.map((d) => toEntry(d, SOURCE.local, JSON.stringify(d).length)),
+    ...local
+      .filter((d) => !publishedLocalIds.has(d.diagramId))
+      .map((d) => toEntry(d, SOURCE.local, JSON.stringify(d).length)),
   ];
 }
 

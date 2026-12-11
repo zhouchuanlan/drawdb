@@ -71,7 +71,8 @@ export default function WorkSpace({ forcedDiagramId, team } = {}) {
   const [startWith, setStartWith] = useState(null);
 
   const [teamLinks, setTeamLinks] = useState(team?.links);
-  const [diagramSource, setDiagramSource] = useState(null);
+  const [diagramOrigin, setDiagramOrigin] = useState(null);
+  const diagramSource = diagramOrigin?.source;
   const [dismissedBanners, setDismissedBanners] =
     useState(readDismissedBanners);
   const pendingNewIdRef = useRef(null);
@@ -240,6 +241,7 @@ export default function WorkSpace({ forcedDiagramId, team } = {}) {
           ...(databases[database].hasTypes && { types: types }),
         })
         .then(() => {
+          setDiagramOrigin({ source: "local", diagramId });
           navigate(`/editor/diagrams/${diagramId}`, { replace: true });
           setSaveState(State.SAVED);
           setLastSaved(new Date().toLocaleString());
@@ -378,7 +380,7 @@ export default function WorkSpace({ forcedDiagramId, team } = {}) {
       setGistId("");
       setLoadedFromGistId("");
       setLayout((prev) => ({ ...prev, readOnly: false }));
-      setDiagramSource(null);
+      setDiagramOrigin(null);
     };
 
     const loadLatestDiagram = async () => {
@@ -400,7 +402,7 @@ export default function WorkSpace({ forcedDiagramId, team } = {}) {
         if (selectedDb === "") setShowSelectDbModal(true);
         return;
       }
-      setDiagramSource("local");
+      setDiagramOrigin({ source: "local", diagramId: diagram.diagramId });
       applyDiagramState(diagram);
       navigate(`/editor/diagrams/${diagram.diagramId}`, { replace: true });
     };
@@ -409,7 +411,7 @@ export default function WorkSpace({ forcedDiagramId, team } = {}) {
       const { diagram, source } = await fetchDiagram(id);
       if (!diagram) return;
 
-      setDiagramSource(source);
+      setDiagramOrigin({ source, diagramId: diagram.diagramId });
       if (source === "local") {
         rememberDiagram(id);
         db.diagrams
@@ -434,7 +436,7 @@ export default function WorkSpace({ forcedDiagramId, team } = {}) {
         if (selectedDb === "") setShowSelectDbModal(true);
         return;
       }
-      setDiagramSource(null);
+      setDiagramOrigin(null);
       setDatabase(template.database || DB.GENERIC);
       setTitle(template.title);
       setTables(template.tables);
@@ -454,7 +456,7 @@ export default function WorkSpace({ forcedDiagramId, team } = {}) {
       try {
         const { data } = await get(shareId);
         const parsed = JSON.parse(data.files[SHARE_FILENAME].content);
-        setDiagramSource(null);
+        setDiagramOrigin(null);
         setUndoStack([]);
         setRedoStack([]);
         setGistId(shareId);
@@ -491,7 +493,7 @@ export default function WorkSpace({ forcedDiagramId, team } = {}) {
         zoom: doc.transform?.zoom,
       });
       setLayout((prev) => ({ ...prev, readOnly: team.role === "view" }));
-      setDiagramSource("team");
+      setDiagramOrigin({ source: "team", diagramId: team.id });
       return;
     }
 
@@ -621,6 +623,8 @@ export default function WorkSpace({ forcedDiagramId, team } = {}) {
           setVersion,
           team,
           teamDocument,
+          sourceLocalDiagramId:
+            diagramSource === "local" ? diagramOrigin.diagramId : undefined,
           teamLinks,
           setTeamLinks,
           saveTeam,

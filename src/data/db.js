@@ -30,6 +30,19 @@ db.version(68).stores({
   teamBookmarks: "[diagramId+role]",
 });
 
+export async function saveTeamBookmark(bookmark) {
+  await db.transaction("rw", db.teamBookmarks, async () => {
+    const existing = await db.teamBookmarks.get([
+      bookmark.diagramId,
+      bookmark.role,
+    ]);
+    await db.teamBookmarks.put({
+      ...(existing?.email === bookmark.email ? existing : null),
+      ...bookmark,
+    });
+  });
+}
+
 const lastDiagramKey = "drawdb:lastDiagram";
 
 export function rememberDiagram(diagramId, role) {

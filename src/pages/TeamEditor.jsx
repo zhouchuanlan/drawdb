@@ -4,7 +4,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { teamRequest } from "../api/teamDiagrams";
 import { mergeCustomTypes } from "../utils/customTypes";
-import { db, rememberDiagram } from "../data/db";
+import { db, rememberDiagram, saveTeamBookmark } from "../data/db";
 import Editor from "./Editor";
 
 export default function TeamEditor() {
@@ -23,6 +23,7 @@ function TeamSession({ id, token }) {
       setError("team_invalid_link");
       return;
     }
+    const email = currentEmail();
     teamRequest({ id, token, signal: controller.signal })
       .then((result) => {
         if (controller.signal.aborted) return;
@@ -30,17 +31,15 @@ function TeamSession({ id, token }) {
           mergeCustomTypes(result.document.customTypes);
         setTeam({ ...result, id, token });
         rememberDiagram(id, result.role);
-        db.teamBookmarks
-          .put({
-            diagramId: id,
-            email: currentEmail(),
-            token,
-            role: result.role,
-            name: result.document.title,
-            database: result.document.database,
-            lastOpened: new Date(),
-          })
-          .catch(() => {});
+        saveTeamBookmark({
+          diagramId: id,
+          email,
+          token,
+          role: result.role,
+          name: result.document.title,
+          database: result.document.database,
+          lastOpened: new Date(),
+        }).catch(() => {});
       })
       .catch((err) => {
         if (controller.signal.aborted) return;
