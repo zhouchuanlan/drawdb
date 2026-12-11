@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next";
 import { useDiagramList } from "./hooks/useDiagramList";
 import {
   ALL,
+  SOURCE,
   databaseOptions,
   filterDiagrams,
   mergeDiagrams,
@@ -57,11 +58,16 @@ export default function Open({ selectedPath, setSelectedPath, renderActions }) {
     () => mergeDiagrams(cloud, local, bookmarks, projects),
     [cloud, local, bookmarks, projects],
   );
+  const hasTeam = diagrams.some((entry) => entry.source === SOURCE.team);
+  const activeSource = source === SOURCE.team && !hasTeam ? ALL : source;
   const dbOptions = useMemo(() => databaseOptions(diagrams, t), [diagrams, t]);
   const visible = useMemo(
     () =>
-      sortDiagrams(filterDiagrams(diagrams, { query, database, source }), sort),
-    [diagrams, query, database, source, sort],
+      sortDiagrams(
+        filterDiagrams(diagrams, { query, database, source: activeSource }),
+        sort,
+      ),
+    [diagrams, query, database, activeSource, sort],
   );
 
   const showOwner =
@@ -93,10 +99,10 @@ export default function Open({ selectedPath, setSelectedPath, renderActions }) {
         database={database}
         onDatabaseChange={setDatabase}
         databaseOptions={dbOptions}
-        source={source}
+        source={activeSource}
         onSourceChange={setSource}
         cloudEnabled={cloudEnabled}
-        hasTeam={bookmarks.length > 0}
+        hasTeam={hasTeam}
         onClear={clearFilters}
       />
       <div className="max-h-[360px] overflow-auto">
@@ -107,7 +113,7 @@ export default function Open({ selectedPath, setSelectedPath, renderActions }) {
             onSort={(key) => setSort((current) => nextSort(current, key))}
             selectedPath={selectedPath}
             onSelect={setSelectedPath}
-            showType={cloudEnabled || bookmarks.length > 0}
+            showType={cloudEnabled || hasTeam}
             showOwner={showOwner}
             currentUserId={currentUserId}
           />

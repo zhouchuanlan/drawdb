@@ -46,25 +46,38 @@ export function useDiagramProjects(bookmarks) {
   const [labels, setLabels] = useState(null);
   useEffect(() => {
     if (!email || !ids) return;
-    let active = true;
+    let request = 0;
     async function load() {
+      const current = ++request;
       const diagramIds = ids.split(",");
       const names = {};
-      // A hundred UUIDs fit within the project API's 4 KiB request limit.
-      for (let i = 0; active && i < diagramIds.length; i += 100) {
-        Object.assign(
-          names,
-          await projectApi("/diagram-labels", {
-            ids: diagramIds.slice(i, i + 100),
-            includePermissions: true,
-          }),
-        );
+      try {
+        // A hundred UUIDs fit within the project API's 4 KiB request limit.
+        for (
+          let i = 0;
+          current === request && i < diagramIds.length;
+          i += 100
+        ) {
+          Object.assign(
+            names,
+            await projectApi("/diagram-labels", {
+              ids: diagramIds.slice(i, i + 100),
+              includePermissions: true,
+            }),
+          );
+        }
+        if (current === request) setLabels({ email, ids, names });
+      } catch {
+        if (current === request) setLabels(null);
       }
-      if (active) setLabels({ email, ids, names });
     }
-    load().catch(() => {}); // Bookmarks remain usable when the server is offline.
+    load();
+    window.addEventListener("focus", load);
+    window.addEventListener("online", load);
     return () => {
-      active = false;
+      request++;
+      window.removeEventListener("focus", load);
+      window.removeEventListener("online", load);
     };
   }, [email, ids]);
   return labels?.email === email && labels?.ids === ids

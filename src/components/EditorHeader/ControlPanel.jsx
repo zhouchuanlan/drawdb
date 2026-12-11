@@ -117,6 +117,7 @@ import { findAutoFKRelationships } from "../../utils/autoRelationships";
 import { deleteFromCache, STORAGE_KEY } from "../../utils/cache";
 import { DateTime } from "luxon";
 import ConfigureCustomTypes from "./ConfigureCustomTypes";
+import { useDiagramProjects } from "../../api/projects";
 import { useDiagramList } from "./Modal/Open/hooks/useDiagramList";
 import { mergeDiagrams, sortDiagrams } from "./Modal/Open/diagram";
 
@@ -1189,11 +1190,17 @@ export default function ControlPanel({
     setSaveState(State.SAVING);
   };
   const { cloud, local, bookmarks } = useDiagramList();
+  const projects = useDiagramProjects(
+    bookmarks.filter((bookmark) => bookmark.sourceLocalDiagramId),
+  );
   const recentlyOpenedDiagrams = useMemo(() => {
-    const sorted = sortDiagrams(mergeDiagrams(cloud, local, bookmarks), {
-      key: "lastOpened",
-      dir: "desc",
-    });
+    const sorted = sortDiagrams(
+      mergeDiagrams(cloud, local, bookmarks, projects),
+      {
+        key: "lastOpened",
+        dir: "desc",
+      },
+    );
     const seen = new Set();
     const recent = [];
     for (const entry of sorted) {
@@ -1203,7 +1210,7 @@ export default function ControlPanel({
       if (recent.length === 10) break;
     }
     return recent;
-  }, [cloud, local, bookmarks]);
+  }, [cloud, local, bookmarks, projects]);
 
   const open = () => setModal(MODAL.OPEN);
   const saveDiagramAs = () => setModal(MODAL.SAVEAS);

@@ -4,11 +4,14 @@ import { useContext, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { IdContext } from "../../Workspace";
 import { teamRequest, teamUrl } from "../../../api/teamDiagrams";
+import { currentEmail } from "../../../api/session";
+import { saveTeamBookmark } from "../../../data/db";
 import { useTransform } from "../../../hooks";
 
 export default function TeamShare() {
   const { t } = useTranslation();
-  const { team, teamDocument, teamLinks, setTeamLinks } = useContext(IdContext);
+  const { team, teamDocument, teamLinks, setTeamLinks, sourceLocalDiagramId } =
+    useContext(IdContext);
   const { transform } = useTransform();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -31,10 +34,23 @@ export default function TeamShare() {
         });
         setTeamLinks(result.links);
       } else {
+        const email = currentEmail();
         const result = await teamRequest({
           method: "POST",
           body: { projectId, document: { ...teamDocument, transform } },
         });
+        if (sourceLocalDiagramId) {
+          await saveTeamBookmark({
+            diagramId: result.id,
+            email,
+            token: result.owner,
+            role: "owner",
+            name: teamDocument.title,
+            database: teamDocument.database,
+            lastOpened: new Date(),
+            sourceLocalDiagramId,
+          }).catch(() => console.warn("Could not link the local diagram"));
+        }
         window.location.assign(teamUrl(result.id, result.owner));
       }
     } catch (err) {
