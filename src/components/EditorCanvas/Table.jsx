@@ -51,6 +51,7 @@ const shadowInset = 12;
 export default memo(function Table({
   tableData,
   isSelected,
+  highlighted,
   database,
   relatedFieldKeys,
   onPointerDown,
@@ -241,6 +242,7 @@ export default memo(function Table({
         y={tableData.y - shadowInset}
         width={width + shadowInset * 2}
         height={height + shadowInset * 2}
+        opacity={highlighted === false ? 0.3 : undefined}
         className="group"
         onPointerDown={() => onPointerDown(tableData, ObjectType.TABLE)}
         onPointerEnter={(e) => e.isPrimary && setHovered(true)}
@@ -259,7 +261,9 @@ export default memo(function Table({
                    ? "border-dashed border-blue-500"
                    : isSelected
                      ? "border-solid border-blue-500"
-                     : borderColor
+                     : highlighted
+                       ? "border-sky-400"
+                       : borderColor
                }`}
             style={{ direction: "ltr" }}
           >

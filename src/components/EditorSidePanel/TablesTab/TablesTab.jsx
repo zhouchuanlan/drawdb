@@ -23,15 +23,23 @@ import TableInfo from "./TableInfo";
 
 export default function TablesTab() {
   const { tables, addTable, setTables } = useDiagram();
-  const { selectedElement, setSelectedElement } = useSelect();
+  const { selectedElement, setSelectedElement, setBulkSelectedElements } =
+    useSelect();
   const { t } = useTranslation();
   const { layout } = useLayout();
   const { setSaveState } = useSaveState();
   const { setTransform } = useContext(TransformActionsContext);
   const { settings } = useSettings();
 
-  const locateTable = (id) => {
+  const selectTable = (id) => {
     const table = tables.find((tbl) => `${tbl.id}` === `${id}`);
+    setBulkSelectedElements([]);
+    setSelectedElement((prev) => ({
+      ...prev,
+      element: table ? ObjectType.TABLE : ObjectType.NONE,
+      id: table?.id ?? -1,
+      open: Boolean(table),
+    }));
     if (!table || table.hidden) return;
     setTransform({ pan: getTableCenter(table, settings.showComments) });
   };
@@ -39,7 +47,7 @@ export default function TablesTab() {
   return (
     <>
       <div className="flex gap-2">
-        <SearchBar tables={tables} locateTable={locateTable} />
+        <SearchBar tables={tables} selectTable={selectTable} />
         <div>
           <Button
             block
@@ -62,15 +70,7 @@ export default function TablesTab() {
           }
           keepDOM={false}
           lazyRender
-          onChange={(k) => {
-            setSelectedElement((prev) => ({
-              ...prev,
-              open: true,
-              id: k[0],
-              element: ObjectType.TABLE,
-            }));
-            if (k[0] !== undefined) locateTable(k[0]);
-          }}
+          onChange={(keys) => selectTable(keys[0])}
           accordion
         >
           <SortableList
