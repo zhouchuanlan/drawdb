@@ -411,8 +411,6 @@ const zh = {
     database_connect_manual: "手动执行 SQL",
     database_connect_team_hint:
       "由团队服务器连接 {{database}}。连接 Docker 宿主机上的数据库时，请填写 host.docker.internal。",
-    database_connection_target:
-      "此主机和端口尚未启用导入。请将 主机:端口 加入部署环境中的 DRAWDB_SCHEMA_TARGETS。",
     database_connection_origin:
       "请通过团队编辑器所在的域名和端口打开导入页面。",
     database_connect_hint:

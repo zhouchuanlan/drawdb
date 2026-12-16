@@ -103,14 +103,13 @@ function send(res, status, result) {
   res.end(JSON.stringify(result));
 }
 
-// With no target list this handler is available only to the local Vite editor.
-export function schemaHandler(targets) {
+export function schemaHandler({ teamServer = false } = {}) {
   return async (req, res, next) => {
     if (req.url !== "/api/database-schema") return next();
 
     const { host, origin, "content-type": contentType } = req.headers;
     const protocol = req.socket.encrypted ? "https" : "http";
-    if (targets) {
+    if (teamServer) {
       if (
         !host ||
         (origin !== `http://${host}` && origin !== `https://${host}`)
@@ -135,13 +134,6 @@ export function schemaHandler(targets) {
     const connection = await readConnection(req).catch(() => null);
     if (!connection) {
       return send(res, 400, { error: "database_connection_invalid" });
-    }
-    if (targets) {
-      const host = connection.host.toLowerCase();
-      const address = isIP(host) === 6 ? `[${host}]` : host;
-      if (!targets.has(`${address}:${connection.port}`)) {
-        return send(res, 403, { error: "database_connection_target" });
-      }
     }
     try {
       const schema = await fetchSchema(connection);

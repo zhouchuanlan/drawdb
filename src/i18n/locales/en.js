@@ -354,8 +354,6 @@ const en = {
     database_connect_manual: "Run SQL manually",
     database_connect_team_hint:
       "The team server connects to {{database}}. For a database on the Docker host, use host.docker.internal.",
-    database_connection_target:
-      "This host and port are not enabled for import. Add the host:port to DRAWDB_SCHEMA_TARGETS in the deployment environment.",
     database_connection_origin:
       "Open the import form on the same host and port as the team editor.",
     database_connect_hint:

@@ -6,11 +6,7 @@ import { createTeamApi } from "./teamDiagrams.js";
 const api = createTeamApi({
   connectionString: process.env.DRAWDB_DATABASE_URL,
 });
-const targets = (process.env.DRAWDB_SCHEMA_TARGETS ?? "")
-  .split(",")
-  .map((target) => target.trim().toLowerCase())
-  .filter(Boolean);
-const readSchema = schemaHandler(new Set(targets));
+const readSchema = schemaHandler({ teamServer: true });
 const server = createServer((req, res) =>
   api.handle(req, res, () =>
     readSchema(req, res, () => {
