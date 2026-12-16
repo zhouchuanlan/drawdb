@@ -1,20 +1,18 @@
-import { tableFieldHeight, tableHeaderHeight } from "../data/constants";
+import { tableFieldHeight } from "../data/constants";
 import { autoArrange } from "./autoArrange";
 import { findContainingArea } from "./rect";
+import { arrangeRadially } from "./radialLayout";
 import {
-  getCommentHeight,
-  getFieldOffsetY,
+  getFieldRowCenterY,
   getRelatedFieldKeysByTable,
   getRelationshipFields,
   getTableHeight,
   getTableWidth,
-  getVisibleFieldEntries,
 } from "./utils";
 
 // Each engine takes { tables, relationships, areas, settings } and resolves to
-// { tables: [{ id, x, y }], areas: [{ id, x, y, width, height }] }. Every
-// engine leaves locked tables where they are. Only "by_subject_area" moves
-// areas.
+// { tables: [{ id, x, y }], areas: [{ id, x, y, width, height }], routes? }. Every
+// engine leaves locked tables where they are.
 export const layoutEngines = [
   {
     id: "dagre_left_to_right",
@@ -27,6 +25,11 @@ export const layoutEngines = [
   { id: "elk_layered", run: (diagram) => arrangeWithElkLayered(diagram) },
   { id: "elk_stress", run: (diagram) => arrangeWithElkStress(diagram) },
   { id: "by_subject_area", run: (diagram) => arrangeBySubjectArea(diagram) },
+  {
+    id: "elk_orthogonal",
+    run: (diagram) => arrangeWithElkLayered(diagram, true),
+  },
+  { id: "radial", run: arrangeRadially },
 ];
 
 export function runLayout(engineId, diagram) {
@@ -45,6 +48,7 @@ const areaContentOffset = { x: areaPadding, y: areaTitleHeight };
 const targetAspectRatio = 16 / 9;
 const stressDesiredRelationshipLength = 320;
 const overlapRemovalMaxPasses = 300;
+const hubLeafThreshold = 12;
 
 function arrangeWithDagre({ tables, relationships, settings }, direction) {
   return {
@@ -62,12 +66,18 @@ async function loadElkLayoutEngine() {
   return elkLayoutEngine;
 }
 
-function collectMovableTables(tables, relationships, settings) {
+function collectMovableTables(
+  tables,
+  relationships,
+  settings,
+  includeSelfLoops,
+) {
   const movableTables = tables.filter((table) => !table.locked);
   const movableTableIds = new Set(movableTables.map((table) => table.id));
   const movableRelationships = relationships.filter(
     (relationship) =>
-      relationship.startTableId !== relationship.endTableId &&
+      (includeSelfLoops ||
+        relationship.startTableId !== relationship.endTableId) &&
       movableTableIds.has(relationship.startTableId) &&
       movableTableIds.has(relationship.endTableId),
   );
@@ -88,31 +98,6 @@ function collectMovableTables(tables, relationships, settings) {
   };
 }
 
-// getFieldRowCenterY returns the y offset of a field row's center inside its
-// table. calcPath ends a relationship line at the same point.
-function getFieldRowCenterY(table, fieldId, relatedFieldKeysByTable, settings) {
-  const tableWidth = getTableWidth(table);
-  const visibleFieldEntries = getVisibleFieldEntries(
-    table,
-    relatedFieldKeysByTable.get(table.id),
-  );
-  const fieldIndex = Math.max(
-    0,
-    visibleFieldEntries.findIndex(({ field }) => field.id === fieldId),
-  );
-  return (
-    tableHeaderHeight +
-    getCommentHeight(table.comment, tableWidth, settings.showComments) +
-    getFieldOffsetY(
-      visibleFieldEntries.map(({ field }) => field),
-      fieldIndex,
-      tableWidth,
-      settings.showComments,
-    ) +
-    tableFieldHeight / 2
-  );
-}
-
 function readTablePositionsFromElk(elkResult) {
   return (elkResult.children ?? []).map((elkNode) => ({
     id: elkNode.tableId,
@@ -121,14 +106,66 @@ function readTablePositionsFromElk(elkResult) {
   }));
 }
 
-async function arrangeWithElkLayered({ tables, relationships, settings }) {
+function getReversedLeafRelationships(tablesById, relationships) {
+  const linksByTableId = new Map();
+  for (const relationship of relationships) {
+    const { startTableId, endTableId } = relationship;
+    for (const tableId of new Set([startTableId, endTableId])) {
+      if (!linksByTableId.has(tableId)) linksByTableId.set(tableId, []);
+      linksByTableId.get(tableId).push(relationship);
+    }
+  }
+  const reversed = new Set();
+  for (const [tableId, links] of linksByTableId) {
+    if (links.length < hubLeafThreshold) continue;
+    const leaves = links
+      .map((relationship) => {
+        const incoming = relationship.endTableId === tableId;
+        const leafId = incoming
+          ? relationship.startTableId
+          : relationship.endTableId;
+        return { relationship, incoming, leafId };
+      })
+      .filter(
+        ({ leafId }) =>
+          leafId !== tableId && linksByTableId.get(leafId).length === 1,
+      );
+    if (leaves.length < hubLeafThreshold) continue;
+
+    // Flip layout-only directions so leaves can occupy both sides of the hub.
+    // The relationship and its rendered endpoints keep their original direction.
+    const areaOf = ({ leafId }) => String(tablesById.get(leafId).areaId ?? "");
+    leaves.sort((a, b) => areaOf(a).localeCompare(areaOf(b)));
+    leaves.forEach(({ relationship, incoming }, index) => {
+      const layoutIncoming = index < Math.ceil(leaves.length / 2);
+      if (incoming !== layoutIncoming) reversed.add(relationship);
+    });
+  }
+  return reversed;
+}
+
+async function arrangeWithElkLayered(
+  { tables, relationships, areas = [], settings },
+  routeEdges = false,
+) {
+  const hiddenAreas = new Set(
+    routeEdges
+      ? areas.filter((area) => area.hidden).map((area) => area.id)
+      : [],
+  );
+  const layoutTables = routeEdges
+    ? tables.filter((table) => !table.hidden && !hiddenAreas.has(table.areaId))
+    : tables;
   const {
     movableTables,
     movableRelationships,
     relatedFieldKeysByTable,
     measureTable,
-  } = collectMovableTables(tables, relationships, settings);
+  } = collectMovableTables(layoutTables, relationships, settings, routeEdges);
   const tablesById = new Map(movableTables.map((table) => [table.id, table]));
+  const reversedRelationships = routeEdges
+    ? getReversedLeafRelationships(tablesById, movableRelationships)
+    : new Set();
 
   // A relationship line ends on a field row, so we give every related field a
   // port on the left and right edges of its table. ELK then knows which row
@@ -136,41 +173,87 @@ async function arrangeWithElkLayered({ tables, relationships, settings }) {
   const portsByTableId = new Map(
     movableTables.map((table) => [table.id, new Map()]),
   );
-  const getOrCreatePortId = (table, fieldId, side) => {
-    const portId = `${table.id}:${fieldId}:${side}`;
+  const portGroups = new Map();
+  const routeByEdgeId = new Map();
+  const getOrCreatePort = (table, fieldId, side, edgeId) => {
+    const groupId = `${table.id}:${fieldId}:${side}`;
+    const portId = routeEdges ? `${edgeId}:${side}` : groupId;
     const tablePorts = portsByTableId.get(table.id);
     if (!tablePorts.has(portId)) {
-      tablePorts.set(portId, {
+      const rowY = getFieldRowCenterY(
+        table,
+        fieldId,
+        relatedFieldKeysByTable.get(table.id),
+        settings.showComments,
+        routeEdges,
+      );
+      const port = {
         id: portId,
-        width: 1,
-        height: 1,
-        x: side === "WEST" ? -1 : measureTable(table).width,
-        y: getFieldRowCenterY(
-          table,
-          fieldId,
-          relatedFieldKeysByTable,
-          settings,
-        ),
+        width: routeEdges ? 0 : 1,
+        height: routeEdges ? 0 : 1,
+        x: side === "WEST" ? (routeEdges ? 0 : -1) : measureTable(table).width,
+        y: rowY,
         layoutOptions: { "elk.port.side": side },
-      });
+      };
+      tablePorts.set(portId, port);
+      if (routeEdges) {
+        if (!portGroups.has(groupId)) portGroups.set(groupId, []);
+        portGroups.get(groupId).push(port);
+      }
     }
-    return portId;
+    return tablePorts.get(portId);
   };
 
   const elkEdges = [];
   movableRelationships.forEach((relationship, relationshipIndex) => {
     const startTable = tablesById.get(relationship.startTableId);
     const endTable = tablesById.get(relationship.endTableId);
-    getRelationshipFields(relationship).forEach((fieldPair, fieldPairIndex) => {
+    const fieldPairs = getRelationshipFields(relationship);
+    const reversed = reversedRelationships.has(relationship);
+    fieldPairs.forEach((fieldPair, fieldPairIndex) => {
+      const id = `relationship_${relationshipIndex}_field_${fieldPairIndex}`;
+      const start = getOrCreatePort(
+        startTable,
+        fieldPair.startFieldId,
+        reversed ? "WEST" : "EAST",
+        id,
+      );
+      const end = getOrCreatePort(
+        endTable,
+        fieldPair.endFieldId,
+        reversed || startTable === endTable ? "EAST" : "WEST",
+        id + "_target",
+      );
+      if (routeEdges && fieldPairs.length === 1) {
+        routeByEdgeId.set(id, {
+          relationship,
+          start,
+          end,
+          startRowY: start.y,
+          endRowY: end.y,
+          fieldPair,
+          reversed,
+        });
+      }
       elkEdges.push({
-        id: `relationship_${relationshipIndex}_field_${fieldPairIndex}`,
-        sources: [
-          getOrCreatePortId(startTable, fieldPair.startFieldId, "EAST"),
-        ],
-        targets: [getOrCreatePortId(endTable, fieldPair.endFieldId, "WEST")],
+        id,
+        sources: [reversed ? end.id : start.id],
+        targets: [reversed ? start.id : end.id],
       });
     });
   });
+  const crowdedPorts = new Set();
+  for (const ports of portGroups.values()) {
+    const middle = (ports.length - 1) / 2;
+    const gap = Math.min(
+      7,
+      (tableFieldHeight - 8) / Math.max(1, ports.length - 1),
+    );
+    ports.forEach((port, index) => {
+      port.y += (index - middle) * gap;
+      if (ports.length >= 5) crowdedPorts.add(port.id);
+    });
+  }
 
   const elkGraph = {
     id: "root",
@@ -184,6 +267,14 @@ async function arrangeWithElkLayered({ tables, relationships, settings }) {
       "elk.layered.nodePlacement.strategy": "NETWORK_SIMPLEX",
       "elk.layered.considerModelOrder.strategy": "NODES_AND_EDGES",
       "elk.aspectRatio": String(targetAspectRatio),
+      ...(routeEdges && {
+        "elk.spacing.nodeNode": "36",
+        "elk.layered.spacing.nodeNodeBetweenLayers": "165",
+        "elk.layered.spacing.edgeEdgeBetweenLayers": "14",
+        "elk.layered.spacing.edgeNodeBetweenLayers": "24",
+        "elk.layered.highDegreeNodes.treatment": "true",
+        "elk.layered.considerModelOrder.strategy": "NONE",
+      }),
     },
     children: movableTables.map((table) => ({
       id: String(table.id),
@@ -196,8 +287,93 @@ async function arrangeWithElkLayered({ tables, relationships, settings }) {
   };
 
   const elk = await loadElkLayoutEngine();
+  const result = await elk.layout(elkGraph);
+  if (routeEdges) {
+    const lockedTableRight = Math.max(
+      0,
+      ...layoutTables
+        .filter((table) => table.locked)
+        .map((table) => table.x + getTableWidth(table) + tableSpacing),
+    );
+    const positions = new Map(
+      (result.children ?? []).map((node) => [
+        node.tableId,
+        {
+          id: node.tableId,
+          x: node.x + lockedTableRight,
+          y: node.y,
+        },
+      ]),
+    );
+    const routes = new Map();
+    for (const edge of result.edges ?? []) {
+      const metadata = routeByEdgeId.get(edge.id);
+      if (!metadata || edge.sections?.length !== 1) continue;
+      const {
+        relationship,
+        start,
+        end,
+        startRowY,
+        endRowY,
+        fieldPair,
+        reversed,
+      } = metadata;
+      const { startPoint, endPoint, bendPoints = [] } = edge.sections[0];
+      const endpoint = (tableId, fieldId, rowY) => {
+        const { x, y } = positions.get(tableId);
+        return [
+          tableId,
+          fieldId,
+          x,
+          y,
+          measureTable(tablesById.get(tableId)).width,
+          rowY,
+        ];
+      };
+      const points = [startPoint, ...bendPoints, endPoint].map(({ x, y }) => [
+        x + lockedTableRight,
+        y,
+      ]);
+      if (reversed) points.reverse();
+      routes.set(relationship.id, {
+        start: endpoint(
+          relationship.startTableId,
+          fieldPair.startFieldId,
+          startRowY,
+        ),
+        end: endpoint(relationship.endTableId, fieldPair.endFieldId, endRowY),
+        crowded: crowdedPorts.has(start.id) || crowdedPorts.has(end.id),
+        points,
+      });
+    }
+    const arrangedAreas = areas.flatMap((area) => {
+      if (area.locked || area.hidden) return [];
+      const members = layoutTables.filter((table) => table.areaId === area.id);
+      if (
+        members.length === 0 ||
+        members.some((table) => !positions.has(table.id))
+      )
+        return [];
+      const rectangles = members.map((table) => ({
+        ...positions.get(table.id),
+        ...measureTable(table),
+      }));
+      const x = Math.min(...rectangles.map((rect) => rect.x)) - areaPadding;
+      const y = Math.min(...rectangles.map((rect) => rect.y)) - areaTitleHeight;
+      const width =
+        Math.max(...rectangles.map((rect) => rect.x + rect.width)) -
+        x +
+        areaPadding;
+      const height =
+        Math.max(...rectangles.map((rect) => rect.y + rect.height)) -
+        y +
+        areaPadding;
+      return [{ id: area.id, x, y, width, height }];
+    });
+    return { tables: [...positions.values()], areas: arrangedAreas, routes };
+  }
   return {
-    tables: readTablePositionsFromElk(await elk.layout(elkGraph)),
+    tables: readTablePositionsFromElk(result),
     areas: [],
   };
 }

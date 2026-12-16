@@ -263,6 +263,35 @@ export function getTableHeight(table, showComments = true, relatedFieldKeys) {
   );
 }
 
+export function getFieldRowCenterY(
+  table,
+  fieldId,
+  relatedFieldKeys,
+  showComments,
+  legacyIndex,
+) {
+  const width = getTableWidth(table);
+  const entries = getVisibleFieldEntries(table, relatedFieldKeys);
+  const index = Math.max(
+    0,
+    entries.findIndex(
+      ({ field, originalIndex }) =>
+        field.id === fieldId || (legacyIndex && originalIndex === fieldId),
+    ),
+  );
+  return (
+    tableHeaderHeight +
+    getCommentHeight(table.comment, width, showComments) +
+    getFieldOffsetY(
+      entries.map(({ field }) => field),
+      index,
+      width,
+      showComments,
+    ) +
+    tableFieldHeight / 2
+  );
+}
+
 /**
  * Returns the center of a table in diagram space, which is the value the
  * canvas pan has to be set to for the table to appear in the middle of the

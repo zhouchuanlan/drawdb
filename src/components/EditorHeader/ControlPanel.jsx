@@ -1,5 +1,5 @@
 import { useSession } from "../../api/session";
-import { useContext, useEffect, useMemo, useState } from "react";
+import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { v4 as uuidv4 } from "uuid";
 import { Slot, useExtensions } from "../../context/ExtensionsContext";
 import { createPortal } from "react-dom";
@@ -201,6 +201,8 @@ export default function ControlPanel({
   const {
     relationships,
     tables,
+    getTables,
+    getRelationships,
     setTables,
     addTable,
     updateTable,
@@ -267,6 +269,8 @@ export default function ControlPanel({
           updateNote(element.id, element.undo);
         } else if (element.type === ObjectType.VIEW) {
           updateView(element.id, element.undo);
+        } else if (element.type === ObjectType.RELATIONSHIP) {
+          updateRelationship(element.id, element.undo);
         }
       }
       setRedoStack((prev) => [...prev, a]);
@@ -483,6 +487,8 @@ export default function ControlPanel({
           updateNote(element.id, element.redo);
         } else if (element.type === ObjectType.VIEW) {
           updateView(element.id, element.redo);
+        } else if (element.type === ObjectType.RELATIONSHIP) {
+          updateRelationship(element.id, element.redo);
         }
       }
       setUndoStack((prev) => [...prev, a]);
@@ -728,7 +734,7 @@ export default function ControlPanel({
   const resetView = () =>
     setTransform((prev) => ({ ...prev, zoom: 1, pan: { x: 0, y: 0 } }));
   const fitWindow = () => fitToView(tables);
-  const fitToView = (tablesToFit) => {
+  const fitToView = (tablesToFit, areasToFit = areas) => {
     const canvas = document.getElementById("canvas").getBoundingClientRect();
 
     const minMaxXY = {
@@ -769,7 +775,7 @@ export default function ControlPanel({
       );
     });
 
-    areas.forEach((area) => {
+    areasToFit.forEach((area) => {
       minMaxXY.minX = Math.min(minMaxXY.minX, area.x);
       minMaxXY.minY = Math.min(minMaxXY.minY, area.y);
       minMaxXY.maxX = Math.max(minMaxXY.maxX, area.x + area.width);
@@ -805,8 +811,11 @@ export default function ControlPanel({
     }));
   };
   const [arrangeMenuOpen, setArrangeMenuOpen] = useState(false);
+  const latestLayoutRequest = useRef(null);
   const autoArrangeTables = async (engineId) => {
     if (layout.readOnly) return;
+    const request = Symbol();
+    latestLayoutRequest.current = request;
     let layoutResult;
     try {
       layoutResult = await runLayout(engineId, {
@@ -816,9 +825,15 @@ export default function ControlPanel({
         settings,
       });
     } catch (e) {
-      Toast.error(e.message);
+      if (latestLayoutRequest.current === request) Toast.error(e.message);
       return;
     }
+    if (
+      latestLayoutRequest.current !== request ||
+      getTables() !== tables ||
+      getRelationships() !== relationships
+    )
+      return;
 
     const elements = [];
     const tablePositionsById = new Map(
@@ -841,6 +856,7 @@ export default function ControlPanel({
       const area = areas.find((a) => a.id === arrangedArea.id);
       if (!area) continue;
       const { id, ...redo } = arrangedArea;
+      if (Object.keys(redo).every((key) => area[key] === redo[key])) continue;
       elements.push({
         id,
         type: ObjectType.AREA,
@@ -853,12 +869,31 @@ export default function ControlPanel({
         redo,
       });
     }
+    for (const relationship of relationships) {
+      const undo = {
+        layoutRoute: relationship.layoutRoute ?? null,
+        orthogonalRoute: relationship.orthogonalRoute ?? null,
+      };
+      const redo = {
+        layoutRoute: layoutResult.routes?.get(relationship.id) ?? null,
+        orthogonalRoute: null,
+      };
+      if (JSON.stringify(undo) === JSON.stringify(redo)) continue;
+      elements.push({
+        id: relationship.id,
+        type: ObjectType.RELATIONSHIP,
+        undo,
+        redo,
+      });
+    }
 
     if (elements.length === 0) return;
 
     for (const element of elements) {
       if (element.type === ObjectType.AREA) {
         updateArea(element.id, element.redo);
+      } else if (element.type === ObjectType.RELATIONSHIP) {
+        updateRelationship(element.id, element.redo);
       } else {
         updateTable(element.id, element.redo);
       }
@@ -873,7 +908,15 @@ export default function ControlPanel({
       },
     ]);
     setRedoStack([]);
-    fitToView(arrangedTables);
+    const areaPositions = new Map(
+      layoutResult.areas.map((area) => [area.id, area]),
+    );
+    fitToView(
+      arrangedTables,
+      layoutResult.routes
+        ? areas.map((area) => areaPositions.get(area.id) ?? area)
+        : areas,
+    );
   };
   const autoConnectFKs = () => {
     if (layout.readOnly) return;

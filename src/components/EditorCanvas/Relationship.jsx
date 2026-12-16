@@ -8,8 +8,13 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import { Cardinality, ObjectType, Tab } from "../../data/constants";
-import { calcPath, calcCompositePath } from "../../utils/calcPath";
+import {
+  calcPath,
+  calcCompositePath,
+  calcLayoutPath,
+} from "../../utils/calcPath";
 import { useSettings, useLayout, useSelect, useDiagram } from "../../hooks";
 import { SelectActionsContext } from "../../context/SelectContext";
 import { useTranslation } from "react-i18next";
@@ -26,6 +31,8 @@ const cardinalityOffset = 28;
 
 export default memo(function Relationship({
   data,
+  labelLayer,
+  selected,
   highlighted,
   startTable,
   endTable,
@@ -33,7 +40,23 @@ export default memo(function Relationship({
   endRelatedFieldKeys,
 }) {
   const { layout } = useLayout();
-  const { setSelectedElement } = useContext(SelectActionsContext);
+  const { setSelectedElement, setBulkSelectedElements } =
+    useContext(SelectActionsContext);
+
+  const select = useCallback(
+    (event) => {
+      if (!event.isPrimary || event.button !== 0) return;
+      event.stopPropagation();
+      setBulkSelectedElements([]);
+      setSelectedElement((prev) => ({
+        ...prev,
+        element: ObjectType.RELATIONSHIP,
+        id: data.id,
+        open: false,
+      }));
+    },
+    [data.id, setBulkSelectedElements, setSelectedElement],
+  );
 
   const edit = useCallback(() => {
     setSelectedElement((prev) => ({
@@ -53,6 +76,9 @@ export default memo(function Relationship({
   return (
     <RelationshipPath
       data={data}
+      labelLayer={labelLayer}
+      selected={selected}
+      onSelect={select}
       highlighted={highlighted}
       startTable={startTable}
       endTable={endTable}
@@ -98,6 +124,9 @@ export function RelationshipEditSheet() {
 
 const RelationshipPath = memo(function RelationshipPath({
   data,
+  labelLayer,
+  selected,
+  onSelect,
   highlighted,
   startTable,
   endTable,
@@ -165,16 +194,29 @@ const RelationshipPath = memo(function RelationshipPath({
     );
   }, [pathValues, isComposite, settings.showComments]);
 
+  const route = data.layoutRoute ?? data.orthogonalRoute;
+  const routedPath = useMemo(
+    () =>
+      pathValues && !isComposite
+        ? calcLayoutPath(route, data, pathValues, settings.showComments)
+        : "",
+    [data, isComposite, pathValues, route, settings.showComments],
+  );
   const d = useMemo(() => {
     if (!pathValues) return null;
     if (composite) return composite.path;
-    return calcPath(pathValues, 1, settings.showComments);
-  }, [pathValues, composite, settings.showComments]);
+    return routedPath || calcPath(pathValues, 1, settings.showComments);
+  }, [pathValues, composite, routedPath, settings.showComments]);
 
   const pathRef = useRef();
   const labelRef = useRef();
   const [hovered, setHovered] = useState(false);
   const [anchors, setAnchors] = useState(null);
+  const crowdedRoute = routedPath && route.crowded;
+  const radial = route?.style === "radial";
+  const showName =
+    settings.showRelationshipLabels &&
+    (hovered || (radial ? selected : !crowdedRoute));
 
   useLayoutEffect(() => {
     if (!d || !pathRef.current) {
@@ -207,7 +249,7 @@ const RelationshipPath = memo(function RelationshipPath({
       start: { x: startPoint.x, y: startPoint.y },
       end: { x: endPoint.x, y: endPoint.y },
     });
-  }, [d, composite, data.name, settings.showRelationshipLabels]);
+  }, [d, composite, data.name, showName]);
 
   let cardinalityStart = "1";
   let cardinalityEnd = "1";
@@ -235,12 +277,33 @@ const RelationshipPath = memo(function RelationshipPath({
 
   if (!d) return null;
 
-  const color = highlighted ? "#0084d1" : data.color;
+  const color =
+    highlighted || (radial && (selected || hovered)) ? "#0084d1" : data.color;
+  const label = showName && (
+    <text
+      x={anchors?.label.x ?? 0}
+      y={anchors?.label.y ?? 0}
+      fill={color ?? (settings.mode === "dark" ? "lightgrey" : "#333")}
+      fontSize={labelFontSize}
+      fontWeight={500}
+      stroke={
+        radial ? (settings.mode === "dark" ? "#202124" : "white") : undefined
+      }
+      strokeWidth={radial ? 5 : undefined}
+      paintOrder="stroke"
+      ref={labelRef}
+      className="select-none group-hover:fill-sky-600"
+    >
+      {data.name}
+    </text>
+  );
 
   return (
     <g
       className="select-none group"
+      data-layout-route={routedPath ? route.style ?? "orthogonal" : undefined}
       opacity={highlighted === false ? 0.25 : undefined}
+      onPointerDown={radial ? onSelect : undefined}
       onDoubleClick={onEdit}
       onPointerEnter={() => setHovered(true)}
       onPointerLeave={() => setHovered(false)}
@@ -250,7 +313,7 @@ const RelationshipPath = memo(function RelationshipPath({
         d={d}
         fill="none"
         stroke="transparent"
-        strokeWidth={12}
+        strokeWidth={crowdedRoute && !radial ? 3 : 12}
         cursor="pointer"
       />
       <path
@@ -259,25 +322,23 @@ const RelationshipPath = memo(function RelationshipPath({
         className="relationship-path"
         style={{
           stroke: hovered ? undefined : color,
-          strokeWidth: highlighted && !hovered ? 4 : undefined,
+          strokeWidth: hovered
+            ? undefined
+            : crowdedRoute
+              ? 1.3
+              : routedPath
+                ? highlighted
+                  ? 2.4
+                  : 1.7
+                : highlighted
+                  ? 4
+                  : undefined,
         }}
         fill="none"
         cursor="pointer"
       />
-      {settings.showRelationshipLabels && (
-        <text
-          x={anchors?.label.x ?? 0}
-          y={anchors?.label.y ?? 0}
-          fill={color ?? (settings.mode === "dark" ? "lightgrey" : "#333")}
-          fontSize={labelFontSize}
-          fontWeight={500}
-          ref={labelRef}
-          className="group-hover:fill-sky-600"
-        >
-          {data.name}
-        </text>
-      )}
-      {anchors && settings.showCardinality && (
+      {radial && labelLayer && label ? createPortal(label, labelLayer) : label}
+      {anchors && settings.showCardinality && (!crowdedRoute || hovered) && (
         <>
           <CardinalityLabel
             x={anchors.start.x}

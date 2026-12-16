@@ -1,5 +1,54 @@
 import { tableFieldHeight, tableHeaderHeight } from "../data/constants";
-import { getCommentHeight, getFieldOffsetY, getTableWidth } from "./utils";
+import {
+  getCommentHeight,
+  getFieldOffsetY,
+  getRelationshipFields,
+  getTableWidth,
+} from "./utils";
+
+export function calcLayoutPath(route, relationship, pathValues, showComments) {
+  if (!Array.isArray(route?.points) || route.points.length < 2) return "";
+  const matches = (endpoint, table, tableId, fieldId, index) => {
+    if (!Array.isArray(endpoint) || index < 0) return false;
+    const rowY =
+      tableHeaderHeight +
+      getCommentHeight(table.comment, table.width, showComments) +
+      getFieldOffsetY(table.fields, index, table.width, showComments) +
+      tableFieldHeight / 2;
+    const expected = [tableId, fieldId, table.x, table.y, table.width, rowY];
+    return expected.every((value, i) => endpoint[i] === value);
+  };
+  const { startTable, endTable, startFieldIndices, endFieldIndices } =
+    pathValues;
+  const [pair] = getRelationshipFields(relationship);
+  if (
+    !matches(
+      route.start,
+      startTable,
+      relationship.startTableId,
+      pair.startFieldId,
+      startFieldIndices[0],
+    ) ||
+    !matches(
+      route.end,
+      endTable,
+      relationship.endTableId,
+      pair.endFieldId,
+      endFieldIndices[0],
+    ) ||
+    !route.points.every(
+      (point) =>
+        Array.isArray(point) &&
+        point.length === 2 &&
+        point.every(Number.isFinite),
+    )
+  )
+    return "";
+
+  return route.points
+    .map(([x, y], index) => `${index === 0 ? "M" : "L"} ${x} ${y}`)
+    .join(" ");
+}
 
 /**
  * Generates an SVG path string to visually represent a relationship between two fields.

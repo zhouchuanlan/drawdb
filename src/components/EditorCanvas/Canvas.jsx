@@ -66,6 +66,7 @@ export default function Canvas() {
   const { t } = useTranslation();
 
   const canvasRef = useRef(null);
+  const [labelLayer, setLabelLayer] = useState(null);
   const canvasContextValue = useCanvas();
   const {
     canvas: { viewBox },
@@ -251,6 +252,51 @@ export default function Canvas() {
     }
     return ids;
   }, [focusedTableId, relationships]);
+  const [areaFilter, setAreaFilter] = useState(null);
+  const relatedAreas = useMemo(() => {
+    if (focusedTableId == null || areas.length === 0) return [];
+    const names = new Map(areas.map((area) => [area.id, area.name]));
+    const groups = new Map();
+    let hasRoutedRelationship = false;
+    for (const relationship of relationships) {
+      const { startTableId, endTableId } = relationship;
+      const otherTableId =
+        startTableId === focusedTableId
+          ? endTableId
+          : endTableId === focusedTableId
+            ? startTableId
+            : null;
+      const otherTable = tablesById.get(otherTableId);
+      if (
+        !otherTable ||
+        otherTableId === focusedTableId ||
+        otherTable.hidden ||
+        areaHiddenTableIds.has(otherTableId)
+      )
+        continue;
+      hasRoutedRelationship ||= Boolean(
+        relationship.layoutRoute ?? relationship.orthogonalRoute,
+      );
+      const areaId = names.has(otherTable.areaId) ? otherTable.areaId : null;
+      if (!groups.has(areaId)) {
+        groups.set(areaId, {
+          areaId,
+          name: names.get(areaId),
+          tableIds: new Set([focusedTableId]),
+          relationshipIds: new Set(),
+        });
+      }
+      const group = groups.get(areaId);
+      group.tableIds.add(otherTableId);
+      group.relationshipIds.add(relationship.id);
+    }
+    return hasRoutedRelationship && groups.size > 1 ? [...groups.values()] : [];
+  }, [areaHiddenTableIds, areas, focusedTableId, relationships, tablesById]);
+  const activeAreaIndex =
+    areaFilter?.tableId === focusedTableId
+      ? relatedAreas.findIndex((area) => area.areaId === areaFilter.areaId)
+      : -1;
+  const activeArea = relatedAreas[activeAreaIndex];
 
   const isSameElement = (el1, el2) => {
     return el1.id === el2.id && el1.type === el2.type;
@@ -680,7 +726,8 @@ export default function Canvas() {
     } else if (
       !e.ctrlKey &&
       !e.metaKey &&
-      selectedElement.element === ObjectType.TABLE
+      (selectedElement.element === ObjectType.TABLE ||
+        selectedElement.element === ObjectType.RELATIONSHIP)
     ) {
       setSelectedElement((prev) => ({
         ...prev,
@@ -1004,6 +1051,31 @@ export default function Canvas() {
 
   return (
     <div className="grow h-full touch-none" id="canvas">
+      {relatedAreas.length > 0 && (
+        <div className="relative z-10">
+          <select
+            className="absolute left-3 top-3 max-w-[calc(100%-24px)] rounded-lg px-3 py-2 text-sm shadow toolbar-theme"
+            aria-label={t("relationship_subject_area")}
+            value={activeAreaIndex}
+            onChange={(event) => {
+              const group = relatedAreas[Number(event.target.value)];
+              setAreaFilter(
+                group
+                  ? { tableId: focusedTableId, areaId: group.areaId }
+                  : null,
+              );
+            }}
+          >
+            <option value={-1}>{t("relationship_all_areas")}</option>
+            {relatedAreas.map((group, index) => (
+              <option key={group.areaId ?? "unassigned"} value={index}>
+                {group.name ?? t("relationship_unassigned_area")} (
+                {group.tableIds.size - 1})
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       <div
         className="w-full h-full"
         style={{
@@ -1081,10 +1153,16 @@ export default function Canvas() {
           ))}
           {relationships.map((e) =>
             areaHiddenTableIds.has(e.startTableId) ||
-            areaHiddenTableIds.has(e.endTableId) ? null : (
+            areaHiddenTableIds.has(e.endTableId) ||
+            (activeArea && !activeArea.relationshipIds.has(e.id)) ? null : (
               <Relationship
                 key={e.id}
                 data={e}
+                labelLayer={labelLayer}
+                selected={
+                  selectedElement.element === ObjectType.RELATIONSHIP &&
+                  String(selectedElement.id) === String(e.id)
+                }
                 highlighted={
                   focusedTableId == null
                     ? undefined
@@ -1106,7 +1184,9 @@ export default function Canvas() {
                 key={table.id}
                 tableData={table}
                 isSelected={selectedTableIds.has(table.id)}
-                highlighted={relatedTableIds?.has(table.id)}
+                highlighted={(activeArea?.tableIds ?? relatedTableIds)?.has(
+                  table.id,
+                )}
                 database={database}
                 relatedFieldKeys={relatedFieldKeysByTable.get(table.id)}
                 setHoveredTable={setHoveredTable}
@@ -1139,6 +1219,7 @@ export default function Canvas() {
               onPointerDown={handleElementPointerDown}
             />
           ))}
+          <g ref={setLabelLayer} pointerEvents="none" />
           {bulkSelectRect.show && (
             <rect
               {...getRectFromEndpoints(bulkSelectRect)}
