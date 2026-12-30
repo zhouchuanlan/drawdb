@@ -413,6 +413,21 @@ const en = {
     sql_header_description:
       "Statements written at the top of every SQL export, before the schema.",
     configure_custom_types: "Configure custom types",
+    field_name_color: "Field name color",
+    field_colors: {
+      red: "Red · Pending documentation",
+      orange: "Orange · Draft",
+      yellow: "Yellow",
+      lime: "Lime",
+      green: "Green · Official",
+      cyan: "Cyan",
+      blue: "Blue",
+      indigo: "Indigo",
+      purple: "Purple",
+      pink: "Pink",
+      brown: "Brown",
+      gray: "Gray",
+    },
     type_color: "Color",
     custom_types_description:
       "Define custom data types that are not supported by default. These types will be available when creating or editing columns.",

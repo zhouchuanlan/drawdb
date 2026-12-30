@@ -3,6 +3,7 @@ import {
   Action,
   Tab,
   ObjectType,
+  fieldNameColors,
   tableHeaderHeight,
   tableColorStripHeight,
 } from "../../data/constants";
@@ -507,7 +508,12 @@ export default memo(function Table({
                 }));
               }}
             />
-            <span className="overflow-hidden text-ellipsis whitespace-nowrap">
+            <span
+              className="overflow-hidden text-ellipsis whitespace-nowrap"
+              style={{
+                color: fieldNameColors[fieldData.nameColor]?.[settings.mode],
+              }}
+            >
               {fieldData.name}
             </span>
           </div>

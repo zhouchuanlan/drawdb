@@ -1,3 +1,5 @@
+import { fieldNameColors } from "./constants";
+
 export const tableSchema = {
   type: "object",
   properties: {
@@ -14,6 +16,7 @@ export const tableSchema = {
         properties: {
           id: { type: ["integer", "string"] },
           name: { type: "string" },
+          nameColor: { enum: [null, ...Object.keys(fieldNameColors)] },
           type: { type: "string" },
           default: { type: ["string", "number", "boolean"] },
           check: { type: "string" },

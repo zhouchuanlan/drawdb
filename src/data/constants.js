@@ -5,6 +5,20 @@ export const noteWidth = 180;
 export const noteRadius = 3;
 export const noteFold = 24;
 export const darkBgTheme = "#16161A";
+export const fieldNameColors = {
+  red: { light: "#be123c", dark: "#fb7185" },
+  orange: { light: "#b45309", dark: "#fbbf24" },
+  yellow: { light: "#887000", dark: "#fde047" },
+  lime: { light: "#4d7c0f", dark: "#a3e635" },
+  green: { light: "#047857", dark: "#34d399" },
+  cyan: { light: "#0e7490", dark: "#22d3ee" },
+  blue: { light: "#1d4ed8", dark: "#60a5fa" },
+  indigo: { light: "#4338ca", dark: "#818cf8" },
+  purple: { light: "#7e22ce", dark: "#c084fc" },
+  pink: { light: "#be185d", dark: "#f472b6" },
+  brown: { light: "#854d36", dark: "#d6a47e" },
+  gray: { light: "#52525b", dark: "#a1a1aa" },
+};
 export const stringColor = "text-orange-500";
 export const intColor = "text-yellow-500";
 export const decimalColor = "text-lime-500";

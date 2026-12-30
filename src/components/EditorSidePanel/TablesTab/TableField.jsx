@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Action, ObjectType } from "../../../data/constants";
+import { Action, fieldNameColors, ObjectType } from "../../../data/constants";
 import { Input, Button, Popover, Select } from "@douyinfe/semi-ui";
 import { IconMore, IconKeyStroked } from "@douyinfe/semi-icons";
 import {
@@ -8,6 +8,7 @@ import {
   useTypes,
   useUndoRedo,
   useLayout,
+  useSettings,
 } from "../../../hooks";
 import { useTranslation } from "react-i18next";
 import { dbToTypes } from "../../../data/datatypes";
@@ -16,11 +17,11 @@ import FieldDetails from "./FieldDetails";
 import { getCustomTypesForDb, resolveType } from "../../../utils/customTypes";
 
 export default function TableField({ data, tid, index, inherited }) {
-  const { updateField } = useDiagram();
+  const { settings } = useSettings();
   const { types } = useTypes();
   const { enums } = useEnums();
   const { layout } = useLayout();
-  const { tables, database } = useDiagram();
+  const { tables, database, updateField } = useDiagram();
   const { t } = useTranslation();
   const { setUndoStack, setRedoStack } = useUndoRedo();
   const [editField, setEditField] = useState({});
@@ -33,6 +34,9 @@ export default function TableField({ data, tid, index, inherited }) {
       <div className="min-w-20 flex-1/3">
         <Input
           value={data.name}
+          inputStyle={{
+            color: fieldNameColors[data.nameColor]?.[settings.mode],
+          }}
           id={`scroll_table_${tid}_input_${index}`}
           validateStatus={
             data.name.trim() === "" || inherited ? "error" : "default"
@@ -218,7 +222,7 @@ export default function TableField({ data, tid, index, inherited }) {
       <div>
         <Popover
           content={
-            <div className="px-1 w-[240px] popover-theme">
+            <div className="px-1 w-[240px] max-h-[80vh] overflow-y-auto popover-theme">
               <FieldDetails data={data} tid={tid} />
             </div>
           }
