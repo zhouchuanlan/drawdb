@@ -22,82 +22,15 @@ import { resolveType } from "../../../utils/customTypes";
 export default function FieldDetails({ data, tid }) {
   const { t } = useTranslation();
   const { layout } = useLayout();
-  const { settings } = useSettings();
   const { tables, database, updateField, deleteField } = useDiagram();
   const resolved = resolveType(database, data.type);
   const { setUndoStack, setRedoStack } = useUndoRedo();
   const [editField, setEditField] = useState({});
   const table = useMemo(() => tables.find((t) => t.id === tid), [tables, tid]);
 
-  const nameColor = data.nameColor ?? null;
-
-  function changeNameColor(nextColor) {
-    if (layout.readOnly || nextColor === nameColor) return;
-    const redo = { nameColor: nextColor };
-    setUndoStack((prev) => [
-      ...prev,
-      {
-        action: Action.EDIT,
-        element: ObjectType.TABLE,
-        component: "field",
-        tid,
-        fid: data.id,
-        undo: { nameColor },
-        redo,
-        message: t("edit_table", {
-          tableName: table.name,
-          extra: `[${t("field_name_color")}]`,
-        }),
-      },
-    ]);
-    setRedoStack([]);
-    updateField(tid, data.id, redo);
-  }
-
   return (
     <div>
-      <div className="flex items-center justify-between">
-        <div className="font-semibold">{t("field_name_color")}</div>
-        <Button
-          theme="borderless"
-          size="small"
-          disabled={layout.readOnly || !nameColor}
-          onClick={() => changeNameColor(null)}
-        >
-          {t("default")}
-        </Button>
-      </div>
-      <div
-        role="group"
-        aria-label={t("field_name_color")}
-        className="mt-1 mb-2 grid grid-cols-6 gap-y-1"
-      >
-        {Object.entries(fieldNameColors).map(([key, palette]) => (
-          <button
-            key={key}
-            type="button"
-            title={t(`field_colors.${key}`)}
-            aria-label={t(`field_colors.${key}`)}
-            aria-pressed={nameColor === key}
-            disabled={layout.readOnly}
-            onClick={() => changeNameColor(key)}
-            className="flex h-7 items-center justify-center rounded enabled:hover:bg-black/10"
-          >
-            <span
-              className="flex h-5 w-5 items-center justify-center rounded-full"
-              style={{ backgroundColor: palette[settings.mode] }}
-            >
-              {nameColor === key && (
-                <IconTick
-                  style={{
-                    color: settings.mode === "dark" ? "#18181b" : "#fff",
-                  }}
-                />
-              )}
-            </span>
-          </button>
-        ))}
-      </div>
+      <FieldNameColorPicker data={data} table={table} />
       <div className="font-semibold">{t("default_value")}</div>
       <Input
         className="my-2"
@@ -457,6 +390,86 @@ export default function FieldDetails({ data, tid }) {
       >
         {t("delete")}
       </Button>
+    </div>
+  );
+}
+
+export function FieldNameColorPicker({ data, table, onPick }) {
+  const { t } = useTranslation();
+  const { layout } = useLayout();
+  const { settings } = useSettings();
+  const { updateField } = useDiagram();
+  const { setUndoStack, setRedoStack } = useUndoRedo();
+  const nameColor = data.nameColor ?? null;
+
+  function changeNameColor(nextColor) {
+    if (layout.readOnly || nextColor === nameColor) return;
+    const redo = { nameColor: nextColor };
+    setUndoStack((prev) => [
+      ...prev,
+      {
+        action: Action.EDIT,
+        element: ObjectType.TABLE,
+        component: "field",
+        tid: table.id,
+        fid: data.id,
+        undo: { nameColor },
+        redo,
+        message: t("edit_table", {
+          tableName: table.name,
+          extra: `[${t("field_name_color")}]`,
+        }),
+      },
+    ]);
+    setRedoStack([]);
+    updateField(table.id, data.id, redo);
+    onPick?.();
+  }
+
+  return (
+    <div>
+      <div className="flex items-center justify-between">
+        <div className="font-semibold">{t("field_name_color")}</div>
+        <Button
+          theme="borderless"
+          size="small"
+          disabled={layout.readOnly || !nameColor}
+          onClick={() => changeNameColor(null)}
+        >
+          {t("default")}
+        </Button>
+      </div>
+      <div
+        role="group"
+        aria-label={t("field_name_color")}
+        className="mt-1 mb-2 grid grid-cols-6 gap-y-1"
+      >
+        {Object.entries(fieldNameColors).map(([key, palette]) => (
+          <button
+            key={key}
+            type="button"
+            title={t(`field_colors.${key}`)}
+            aria-label={t(`field_colors.${key}`)}
+            aria-pressed={nameColor === key}
+            disabled={layout.readOnly}
+            onClick={() => changeNameColor(key)}
+            className="flex h-7 items-center justify-center rounded enabled:hover:bg-black/10"
+          >
+            <span
+              className="flex h-5 w-5 items-center justify-center rounded-full"
+              style={{ backgroundColor: palette[settings.mode] }}
+            >
+              {nameColor === key && (
+                <IconTick
+                  style={{
+                    color: settings.mode === "dark" ? "#18181b" : "#fff",
+                  }}
+                />
+              )}
+            </span>
+          </button>
+        ))}
+      </div>
     </div>
   );
 }

@@ -20,6 +20,7 @@ import TypesTab from "./TypesTab/TypesTab";
 import Issues from "./Issues";
 import AreasTab from "./AreasTab/AreasTab";
 import NotesTab from "./NotesTab/NotesTab";
+import FieldColorsTab from "./TablesTab/FieldColorsTab";
 import TablesTab from "./TablesTab/TablesTab";
 import ViewsTab from "./ViewsTab/ViewsTab";
 import { databases } from "../../data/databases";
@@ -48,6 +49,11 @@ export default memo(function SidePanel({ width, resize, setResize }) {
         tab: `${t("tables")} (${tablesCount})`,
         itemKey: Tab.TABLES,
         component: <TablesTab />,
+      },
+      {
+        tab: t("field_colors_tab"),
+        itemKey: Tab.FIELD_COLORS,
+        component: <FieldColorsTab />,
       },
       {
         tab: `${t("views")} (${viewsCount})`,

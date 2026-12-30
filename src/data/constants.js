@@ -66,6 +66,7 @@ export const Tab = {
   ENUMS: "6",
   VIEWS: "7",
   SQL_HEADER: "8",
+  FIELD_COLORS: "9",
 };
 
 export const ObjectType = {

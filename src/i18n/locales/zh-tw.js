@@ -285,6 +285,12 @@ const zh_tw = {
     upload_file: "上傳檔案",
     show_comments: "顯示註解",
     configure_custom_types: "設定自訂型別",
+    field_colors_tab: "欄位顏色",
+    marked_fields: "全部已標記",
+    unmarked_fields: "未標記",
+    field_color_summary: "{{tables}} 張資料表 · {{fields}} 個欄位",
+    no_matching_fields: "沒有符合篩選條件的欄位",
+    unnamed_field_item: "未命名",
     field_name_color: "欄位名稱顏色",
     field_colors: {
       red: "紅色 · 待更新文件",

@@ -413,6 +413,12 @@ const en = {
     sql_header_description:
       "Statements written at the top of every SQL export, before the schema.",
     configure_custom_types: "Configure custom types",
+    field_colors_tab: "Field colors",
+    marked_fields: "All marked",
+    unmarked_fields: "Unmarked",
+    field_color_summary: "Tables: {{tables}} · Fields: {{fields}}",
+    no_matching_fields: "No fields match this filter",
+    unnamed_field_item: "Unnamed",
     field_name_color: "Field name color",
     field_colors: {
       red: "Red · Pending documentation",

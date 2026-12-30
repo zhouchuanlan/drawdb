@@ -325,6 +325,12 @@ const zh = {
     upload_file: "上传文件",
     show_comments: "显示注释",
     configure_custom_types: "配置自定义类型",
+    field_colors_tab: "字段颜色",
+    marked_fields: "全部已标记",
+    unmarked_fields: "未标记",
+    field_color_summary: "{{tables}} 张表 · {{fields}} 个字段",
+    no_matching_fields: "没有符合筛选条件的字段",
+    unnamed_field_item: "未命名",
     field_name_color: "字段名颜色",
     field_colors: {
       red: "红色 · 待更新文档",
